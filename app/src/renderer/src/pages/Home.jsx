@@ -1,10 +1,32 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/home.css";
 import "../styles/elements.css";
 
 function Home() {
   const { isSpotifyConnected, connectSpotify, disconnectSpotify, activeDevice, isPlaying } = usePlayer();
+
+  function handleConnectSpotify() {
+    window.open(
+      "http://127.0.0.1:5050/api/spotify/login",
+      "_blank",
+      "width=500,height=700,noopener,noreferrer"
+    );
+  }
+
+  useEffect(() => {
+    function handleSpotifyMessage(event) {
+      if (event.data?.type === "SPOTIFY_CONNECTED") {
+        connectSpotify();
+      }
+    }
+
+    window.addEventListener("message", handleSpotifyMessage);
+
+    return () => {
+      window.removeEventListener("message", handleSpotifyMessage);
+    };
+  }, [connectSpotify]);
 
   function handleOpenSpotify() {
     window.open("https://open.spotify.com", "_blank", "noopener,noreferrer");
@@ -25,7 +47,7 @@ function Home() {
             <button
               className="primary-button"
               type="button"
-              onClick={isSpotifyConnected ? disconnectSpotify : connectSpotify}
+              onClick={isSpotifyConnected ? disconnectSpotify : handleConnectSpotify}
             >
               {isSpotifyConnected ? "Disconnect Spotify" : "Connect to Spotify"}
             </button>
