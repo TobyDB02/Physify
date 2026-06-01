@@ -1,4 +1,7 @@
 import { useLibrary } from "../context/LibraryContext.jsx";
+import CoverFlow from "../components/Library/CoverFlow";
+import AlbumGrid from "../components/Library/AlbumGrid";
+import GenreFlow from "../components/Library/GenreFlow";
 import "../styles/library.css";
 
 function Library() {
@@ -119,33 +122,17 @@ function Library() {
       <section className="library-placeholder-section">
         <h2>Albums</h2>
 
-        {filteredAlbums.length === 0 ? (
-          <p>No albums match your search.</p>
+        {viewMode === "cover-flow" ? (
+          <CoverFlow albums={filteredAlbums} />
+        ) : viewMode === "genre-flow" ? (
+          <GenreFlow albums={filteredAlbums} />
         ) : (
-          <div
-            className="album-placeholder-grid"
-            style={{ gridTemplateColumns: `repeat(${albumsPerRow}, minmax(0, 1fr))` }}
-          >
-            {filteredAlbums.map((album) => (
-              <article
-                className={album.listened ? "album-placeholder-card" : "album-placeholder-card unlistened"}
-                key={album.id}
-              >
-                <div className="album-cover-placeholder">
-                  {album.coverImage ? (
-                    <img src={album.coverImage} alt={`${album.title} cover`} />
-                  ) : (
-                    "Cover"
-                  )}
-                </div>
-
-                {showAlbumNames && <h3>{album.title}</h3>}
-                {showArtistNames && <p>{album.artistName}</p>}
-                <p>{album.genre}</p>
-                <p>Completion: {album.completionPercentage}%</p>
-              </article>
-            ))}
-          </div>
+          <AlbumGrid
+            albums={filteredAlbums}
+            albumsPerRow={albumsPerRow}
+            showAlbumNames={showAlbumNames}
+            showArtistNames={showArtistNames}
+          />
         )}
       </section>
     </main>
