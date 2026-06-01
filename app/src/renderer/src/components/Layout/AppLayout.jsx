@@ -6,12 +6,12 @@ import "../../styles/layout.css";
 function AppLayout({ children }) {
   return (
     <div className="app-layout">
-      <Sidebar />
+      <Sidebar className={"sidebar"}/>
 
       <div className="app-main-area">
-        <TopBar />
+        <TopBar className="top-bar"/>
         <section className="app-content">{children}</section>
-        <PlayerBar />
+        <PlayerBar className="player-bar"/>
       </div>
     </div>
   );
