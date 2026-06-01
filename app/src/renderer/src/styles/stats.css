@@ -1,0 +1,40 @@
+.stats-page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.stats-section {
+    padding: 24px;
+    background: #121212;
+    border: 1px solid #252525;
+    border-radius: 18px;
+}
+
+.stats-section h2 {
+    margin-top: 0;
+}
+
+.stats-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.stats-row {
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    background: #181818;
+    border: 1px solid #292929;
+    border-radius: 12px;
+}
+
+.stats-row span {
+    color: #aaa;
+}
+
+.stats-row strong {
+    color: #fff;
+}

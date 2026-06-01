@@ -1,0 +1,22 @@
+.following-page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.following-section {
+    padding: 24px;
+    background: #121212;
+    border: 1px solid #252525;
+    border-radius: 18px;
+}
+
+.following-section h2 {
+    margin-top: 0;
+}
+
+.artist-placeholder-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+}

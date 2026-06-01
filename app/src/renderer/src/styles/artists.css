@@ -1,0 +1,23 @@
+.artists-page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.artist-search-section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+}
+
+.artist-discography-section {
+    padding: 24px;
+    background: #121212;
+    border: 1px solid #252525;
+    border-radius: 18px;
+}
+
+.artist-discography-section h2 {
+    margin-top: 0;
+}

@@ -1,0 +1,247 @@
+
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #111;
+  color: #fff;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.app-layout {
+  min-height: 100vh;
+  display: flex;
+  background: #111;
+  color: #fff;
+}
+
+.sidebar {
+  width: 240px;
+  min-width: 240px;
+  min-height: 100vh;
+  padding: 24px 18px;
+  background: #050505;
+  border-right: 1px solid #222;
+}
+
+.sidebar-brand h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: -0.03em;
+}
+
+.sidebar-brand p {
+  margin: 4px 0 28px;
+  color: #aaa;
+  font-size: 0.9rem;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nav-link {
+  padding: 12px 14px;
+  border-radius: 10px;
+  color: #ccc;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.nav-link:hover {
+  background: #1c1c1c;
+  color: #fff;
+}
+
+.nav-link.active {
+  background: #1db954;
+  color: #000;
+  font-weight: 700;
+}
+
+.app-main-area {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.topbar {
+  min-height: 82px;
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #101010;
+  border-bottom: 1px solid #222;
+}
+
+.topbar-page-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.topbar-label {
+  margin: 0;
+  color: #1db954;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.topbar-page-info h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.spotify-status {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #cfcfcf;
+  background: #181818;
+  border: 1px solid #2a2a2a;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #777;
+}
+
+.topbar-button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 999px;
+  background: #1db954;
+  color: #000;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.topbar-button:hover {
+  background: #1ed760;
+  transform: translateY(-1px);
+}
+
+.app-content {
+  min-width: 0;
+  flex: 1;
+  padding: 28px;
+  overflow-y: auto;
+}
+
+.player-bar {
+  min-height: 92px;
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #080808;
+  border-top: 1px solid #222;
+}
+
+.player-track-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-track-info h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.player-track-info p {
+  margin: 0;
+  color: #aaa;
+  font-size: 0.9rem;
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-control-button {
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 50%;
+  background: #222;
+  color: #fff;
+  cursor: pointer;
+}
+
+.player-control-button.primary {
+  width: 50px;
+  height: 50px;
+  background: #1db954;
+  color: #000;
+  font-weight: 700;
+}
+
+.player-control-button:hover {
+  filter: brightness(1.15);
+}
+
+@media (max-width: 800px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-width: 0;
+    min-height: auto;
+    border-right: none;
+    border-bottom: 1px solid #222;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .topbar,
+  .player-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

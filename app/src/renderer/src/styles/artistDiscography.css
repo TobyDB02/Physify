@@ -1,0 +1,34 @@
+.artist-discography-page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.artist-progress-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(160px, 1fr));
+    gap: 16px;
+}
+
+.artist-discography-section {
+    padding: 24px;
+    background: #121212;
+    border: 1px solid #252525;
+    border-radius: 18px;
+}
+
+.artist-discography-section h2 {
+    margin-top: 0;
+}
+
+@media (max-width: 900px) {
+    .artist-progress-summary {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .artist-progress-summary {
+        grid-template-columns: 1fr;
+    }
+}

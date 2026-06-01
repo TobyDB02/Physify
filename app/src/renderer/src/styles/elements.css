@@ -1,0 +1,90 @@
+.primary-button,
+.secondary-button {
+    border: none;
+    border-radius: 999px;
+    padding: 0.85rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.primary-button {
+    background: #1db954;
+    color: #000000;
+}
+
+.secondary-button {
+    border: 1px solid #ffffff;
+    background: transparent;
+    color: #ffffff;
+}
+
+.primary-button:hover,
+.secondary-button:hover {
+    transform: translateY(-2px);
+    opacity: 0.9;
+}
+
+.page {
+    width: 100%;
+}
+
+.page-header {
+    margin-bottom: 28px;
+}
+
+.page-header h1 {
+    margin: 0 0 10px;
+    font-size: 2.4rem;
+}
+
+.page-header p {
+    margin: 0;
+    color: #b8b8b8;
+}
+
+.eyebrow-text {
+    margin: 0 0 8px;
+    color: #1db954;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.feature-card {
+    padding: 20px;
+    background: #181818;
+    border: 1px solid #2a2a2a;
+    border-radius: 18px;
+}
+
+.feature-card h3 {
+    margin: 0 0 8px;
+}
+
+.feature-card p {
+    margin: 0;
+    color: #aaa;
+}
+
+.primary-button,
+.secondary-button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 999px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.primary-button {
+    background: #1db954;
+    color: #000;
+}
+
+.secondary-button {
+    background: #242424;
+    color: #fff;
+    border: 1px solid #333;
+}
