@@ -35,11 +35,12 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
 
   function getRandomAlbumsForGenre(genreName, previousUsedIds = []) {
     const genreAlbums = albums.filter((album) => album.genre === genreName);
-    const unusedAlbums = genreAlbums.filter((album) => !previousUsedIds.includes(album.id));
+    let unusedAlbums = genreAlbums.filter((album) => !previousUsedIds.includes(album.id));
 
-    const availableAlbums = unusedAlbums.length >= ALBUMS_PER_RING ? unusedAlbums : genreAlbums;
-    const nextAlbums = shuffleAlbums(availableAlbums).slice(0, ALBUMS_PER_RING);
-
+    if (unusedAlbums.length === 0) {
+      unusedAlbums = genreAlbums;
+    }
+    const nextAlbums = shuffleAlbums(unusedAlbums).slice(0, ALBUMS_PER_RING);
     return nextAlbums;
   }
 

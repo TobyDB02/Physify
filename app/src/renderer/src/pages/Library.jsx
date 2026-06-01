@@ -1,7 +1,9 @@
+import { useMemo, useState } from "react";
 import { useLibrary } from "../context/LibraryContext.jsx";
 import CoverFlow from "../components/Library/CoverFlow";
 import AlbumGrid from "../components/Library/AlbumGrid";
 import GenreFlow from "../components/Library/GenreFlow";
+import LibraryFilters from "../components/Library/LibraryFilters";
 import "../styles/library.css";
 
 function Library() {
@@ -20,6 +22,50 @@ function Library() {
     setShowAlbumNames,
     setShowArtistNames
   } = useLibrary();
+
+  const [selectedGenre, setSelectedGenre] = useState("all");
+  const [selectedGenres, setSelectedGenres] = useState([]);
+  const [isGenreListOpen, setIsGenreListOpen] = useState(false);
+  const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
+  const [selectedListenStatus, setSelectedListenStatus] = useState("all");
+
+  const libraryFilterAlbums = useMemo(() => {
+    return filteredAlbums.filter((album) => {
+      const matchesGenre =
+        viewMode === "genre-flow"
+          ? selectedGenres.length === 0 || selectedGenres.includes(album.genre)
+          : selectedGenre === "all" || album.genre === selectedGenre;
+      const artistFirstLetter = album.artistName?.trim()?.charAt(0)?.toUpperCase();
+      const matchesArtistLetter = selectedArtistLetter === "all" || artistFirstLetter === selectedArtistLetter;
+
+      const completion = Number(album.completionPercentage || 0);
+      const matchesListenStatus =
+        selectedListenStatus === "all" ||
+        (selectedListenStatus === "listened" && completion === 100) ||
+        (selectedListenStatus === "partly-listened" && completion > 0 && completion < 100) ||
+        (selectedListenStatus === "new-to-me" && completion === 0);
+
+      return matchesGenre && matchesArtistLetter && matchesListenStatus;
+    });
+  }, [filteredAlbums, selectedGenre, selectedGenres, selectedArtistLetter, selectedListenStatus, viewMode]);
+
+  function toggleGenreFilter(genre) {
+    setSelectedGenres((previousGenres) => {
+      if (previousGenres.includes(genre)) {
+        return previousGenres.filter((currentGenre) => currentGenre !== genre);
+      }
+
+      return [...previousGenres, genre];
+    });
+  }
+
+  function resetLibraryFilters() {
+    setSelectedGenre("all");
+    setSelectedGenres([]);
+    setIsGenreListOpen(false);
+    setSelectedArtistLetter("all");
+    setSelectedListenStatus("all");
+  }
 
   return (
     <main className="page library-page">
@@ -63,19 +109,37 @@ function Library() {
           <option value="cover-flow">Cover flow</option>
         </select>
 
-        <select
-          className="library-select"
-          aria-label="Choose albums per row"
-          value={albumsPerRow}
-          onChange={(event) => setAlbumsPerRow(Number(event.target.value))}
-        >
-          <option value={2}>2 per row</option>
-          <option value={3}>3 per row</option>
-          <option value={4}>4 per row</option>
-          <option value={5}>5 per row</option>
-          <option value={6}>6 per row</option>
-        </select>
+        {viewMode === "grid" && (
+          <select
+            className="library-select"
+            aria-label="Choose albums per row"
+            value={albumsPerRow}
+            onChange={(event) => setAlbumsPerRow(Number(event.target.value))}
+          >
+            <option value={2}>2 per row</option>
+            <option value={3}>3 per row</option>
+            <option value={4}>4 per row</option>
+            <option value={5}>5 per row</option>
+            <option value={6}>6 per row</option>
+          </select>
+        )}
       </section>
+
+      <LibraryFilters
+        albums={filteredAlbums}
+        viewMode={viewMode}
+        selectedGenre={selectedGenre}
+        selectedGenres={selectedGenres}
+        isGenreListOpen={isGenreListOpen}
+        selectedArtistLetter={selectedArtistLetter}
+        selectedListenStatus={selectedListenStatus}
+        onGenreChange={setSelectedGenre}
+        onGenreToggle={toggleGenreFilter}
+        onGenreListToggle={() => setIsGenreListOpen((previousValue) => !previousValue)}
+        onArtistLetterChange={setSelectedArtistLetter}
+        onListenStatusChange={setSelectedListenStatus}
+        onResetFilters={resetLibraryFilters}
+      />
 
       <section className="library-display-options" aria-label="Album display options">
         <label>
@@ -105,7 +169,7 @@ function Library() {
 
         <article className="feature-card">
           <h3>Albums Found</h3>
-          <p>{filteredAlbums.length} albums match your filters.</p>
+          <p>{libraryFilterAlbums.length} albums match your filters.</p>
         </article>
 
         <article className="feature-card">
@@ -113,22 +177,24 @@ function Library() {
           <p>{sortOption.replace("-", " ")}</p>
         </article>
 
-        <article className="feature-card">
-          <h3>Layout</h3>
-          <p>{albumsPerRow} albums per row.</p>
-        </article>
+        {viewMode === "grid" && (
+          <article className="feature-card">
+            <h3>Layout</h3>
+            <p>{albumsPerRow} albums per row.</p>
+          </article>
+        )}
       </section>
 
       <section className="library-placeholder-section">
         <h2>Albums</h2>
 
         {viewMode === "cover-flow" ? (
-          <CoverFlow albums={filteredAlbums} />
+          <CoverFlow albums={libraryFilterAlbums} />
         ) : viewMode === "genre-flow" ? (
-          <GenreFlow albums={filteredAlbums} />
+          <GenreFlow albums={libraryFilterAlbums} />
         ) : (
           <AlbumGrid
-            albums={filteredAlbums}
+            albums={libraryFilterAlbums}
             albumsPerRow={albumsPerRow}
             showAlbumNames={showAlbumNames}
             showArtistNames={showArtistNames}
