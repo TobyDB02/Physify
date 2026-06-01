@@ -1,4 +1,4 @@
-import PlayerControls from "../components/Player/PlayerControls";
+import SimplifiedPlayer from "../components/Player/SimplifiedPlayer";
 import "../styles/simplified.css";
 
 function SimplifiedView() {
@@ -12,19 +12,7 @@ function SimplifiedView() {
         </p>
       </section>
 
-      <section className="simplified-player-panel" aria-label="Simplified player">
-        <div className="simplified-cover-placeholder">
-          <span>Album Cover</span>
-        </div>
-
-        <div className="simplified-track-info">
-          <h2>No track playing</h2>
-          <p>Artist name will appear here</p>
-          <p className="simplified-album-name">Album name will appear here</p>
-        </div>
-
-        <PlayerControls />
-      </section>
+      <SimplifiedPlayer />
     </main>
   );
 }

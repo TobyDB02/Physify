@@ -1,7 +1,10 @@
+import { useLibrary } from "../context/LibraryContext.jsx";
 import "../styles/library.css";
 import "../styles/artists.css";
 
 function Artists() {
+  const { artists, followArtist, unfollowArtist } = useLibrary();
+
   return (
     <main className="page artists-page">
       <section className="page-header">
@@ -27,13 +30,13 @@ function Artists() {
 
       <section className="feature-grid" aria-label="Artist feature overview">
         <article className="feature-card">
-          <h3>Discography Completion</h3>
-          <p>See what percentage of an artist's music you have listened to.</p>
+          <h3>Artists Tracked</h3>
+          <p>{artists.length} demo artist{artists.length === 1 ? "" : "s"} available.</p>
         </article>
 
         <article className="feature-card">
-          <h3>Unlistened Albums</h3>
-          <p>Filter out albums and songs you have already heard.</p>
+          <h3>Discography Completion</h3>
+          <p>See what percentage of an artist's music you have listened to.</p>
         </article>
 
         <article className="feature-card">
@@ -48,26 +51,27 @@ function Artists() {
       </section>
 
       <section className="artist-discography-section">
-        <h2>Example Artist Discography</h2>
+        <h2>Artists</h2>
 
         <div className="album-placeholder-grid">
-          <article className="album-placeholder-card">
-            <div className="album-cover-placeholder">Cover</div>
-            <h3>Listened Album</h3>
-            <p>Completion: 100%</p>
-          </article>
+          {artists.map((artist) => (
+            <article className="album-placeholder-card" key={artist.id}>
+              <div className="album-cover-placeholder">Artist</div>
+              <h3>{artist.name}</h3>
+              <p>Genres: {artist.genres.join(", ")}</p>
+              <p>Discography listened: {artist.discographyCompletion}%</p>
 
-          <article className="album-placeholder-card unlistened">
-            <div className="album-cover-placeholder">Cover</div>
-            <h3>Unlistened Album</h3>
-            <p>Completion: 0%</p>
-          </article>
-
-          <article className="album-placeholder-card unlistened">
-            <div className="album-cover-placeholder">Cover</div>
-            <h3>Unlistened Single</h3>
-            <p>Completion: 0%</p>
-          </article>
+              <button
+                className={artist.followed ? "secondary-button" : "primary-button"}
+                type="button"
+                onClick={() =>
+                  artist.followed ? unfollowArtist(artist.id) : followArtist(artist.id)
+                }
+              >
+                {artist.followed ? "Unfollow" : "Follow Artist"}
+              </button>
+            </article>
+          ))}
         </div>
       </section>
     </main>

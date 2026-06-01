@@ -1,6 +1,10 @@
+import { useLibrary } from "../context/LibraryContext.jsx";
 import "../styles/following.css";
 
 function Following() {
+  const { followedArtists, artists, followArtist, unfollowArtist } = useLibrary();
+  const unfollowedArtists = artists.filter((artist) => !artist.followed);
+
   return (
     <main className="page following-page">
       <section className="page-header">
@@ -14,7 +18,7 @@ function Following() {
       <section className="feature-grid" aria-label="Following overview">
         <article className="feature-card">
           <h3>Followed Artists</h3>
-          <p>No followed artists yet.</p>
+          <p>{followedArtists.length} artist{followedArtists.length === 1 ? "" : "s"} followed.</p>
         </article>
 
         <article className="feature-card">
@@ -36,17 +40,51 @@ function Following() {
       <section className="following-section">
         <h2>Tracked Artists</h2>
 
-        <div className="artist-placeholder-list">
-          <article className="feature-card">
-            <h3>Artist Name</h3>
-            <p>Discography listened: 0%</p>
-          </article>
+        {followedArtists.length === 0 ? (
+          <p>No followed artists yet. Follow an artist below to start tracking them.</p>
+        ) : (
+          <div className="artist-placeholder-list">
+            {followedArtists.map((artist) => (
+              <article className="feature-card" key={artist.id}>
+                <h3>{artist.name}</h3>
+                <p>Genres: {artist.genres.join(", ")}</p>
+                <p>Discography listened: {artist.discographyCompletion}%</p>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => unfollowArtist(artist.id)}
+                >
+                  Unfollow
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
-          <article className="feature-card">
-            <h3>Artist Name</h3>
-            <p>Discography listened: 0%</p>
-          </article>
-        </div>
+      <section className="following-section">
+        <h2>Discover Artists</h2>
+
+        {unfollowedArtists.length === 0 ? (
+          <p>All demo artists are currently followed.</p>
+        ) : (
+          <div className="artist-placeholder-list">
+            {unfollowedArtists.map((artist) => (
+              <article className="feature-card" key={artist.id}>
+                <h3>{artist.name}</h3>
+                <p>Genres: {artist.genres.join(", ")}</p>
+                <p>Discography listened: {artist.discographyCompletion}%</p>
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => followArtist(artist.id)}
+                >
+                  Follow Artist
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );

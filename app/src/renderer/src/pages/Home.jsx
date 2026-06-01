@@ -1,8 +1,15 @@
 import React from "react";
+import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/home.css";
 import "../styles/elements.css";
 
 function Home() {
+  const { isSpotifyConnected, connectSpotify, disconnectSpotify, activeDevice, isPlaying } = usePlayer();
+
+  function handleOpenSpotify() {
+    window.open("https://open.spotify.com", "_blank", "noopener,noreferrer");
+  }
+
   return (
     <main className="home-page">
       <section className="home-hero">
@@ -15,12 +22,29 @@ function Home() {
           </p>
 
           <div className="home-actions">
-            <button className="primary-button" type="button">
-              Connect to Spotify
+            <button
+              className="primary-button"
+              type="button"
+              onClick={isSpotifyConnected ? disconnectSpotify : connectSpotify}
+            >
+              {isSpotifyConnected ? "Disconnect Spotify" : "Connect to Spotify"}
             </button>
-            <button className="secondary-button" type="button">
+
+            <button className="secondary-button" type="button" onClick={handleOpenSpotify}>
               Open Spotify
             </button>
+          </div>
+
+          <div className="home-connection-summary">
+            <p>
+              Status: <strong>{isSpotifyConnected ? "Connected" : "Not connected"}</strong>
+            </p>
+            <p>
+              Device: <strong>{activeDevice?.name || "No active Spotify device"}</strong>
+            </p>
+            <p>
+              Playback: <strong>{isPlaying ? "Playing" : "Paused"}</strong>
+            </p>
           </div>
         </div>
       </section>
@@ -31,7 +55,11 @@ function Home() {
         <div className="feature-grid">
           <article className="feature-card">
             <h3>Playback</h3>
-            <p>Placeholder area for currently playing track and controls.</p>
+            <p>
+              {isSpotifyConnected
+                ? "Physify is connected to the demo Spotify device and ready to track playback."
+                : "Connect to Spotify to view current playback and controls."}
+            </p>
           </article>
 
           <article className="feature-card">
