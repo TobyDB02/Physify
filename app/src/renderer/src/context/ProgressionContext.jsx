@@ -137,7 +137,7 @@ function ProgressionProvider({ children }) {
   }
 
   const level = calculateLevel(totalExp);
-  const currentLevelExp = calculateCurrentLevelExp(totalExp);
+  const currentExp = calculateCurrentLevelExp(totalExp);
   const expToNextLevel = BASE_EXP_TO_LEVEL;
   const unlockedMilestones = milestones.filter((milestone) => milestone.unlocked);
 
@@ -145,7 +145,7 @@ function ProgressionProvider({ children }) {
     () => ({
       totalExp,
       level,
-      currentLevelExp,
+      currentExp,
       expToNextLevel,
       milestones,
       unlockedMilestones,
@@ -161,7 +161,7 @@ function ProgressionProvider({ children }) {
     [
       totalExp,
       level,
-      currentLevelExp,
+      currentExp,
       expToNextLevel,
       milestones,
       unlockedMilestones,

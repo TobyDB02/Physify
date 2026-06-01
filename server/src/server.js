@@ -2,6 +2,8 @@ const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
 
+const spotifyAuthRoutes = require("./routes/spotifyAuthRoutes");
+
 const app = express();
 
 app.use(cors());
@@ -10,6 +12,8 @@ app.use(express.json());
 app.get("/", (req, res) => {
     res.send("Physify API is running");
 });
+
+app.use("/api/spotify", spotifyAuthRoutes);
 
 const PORT = process.env.PORT || 5050;
 
