@@ -1,5 +1,3 @@
-
-
 import "../../styles/artists.css";
 
 function ArtistCard({ artist, onFollow, onUnfollow }) {

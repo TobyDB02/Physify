@@ -135,6 +135,22 @@ async function pausePlayback(deviceId) {
     });
 }
 
+async function skipToNextTrack(deviceId) {
+    const query = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : "";
+
+    return spotifyRequest(`/me/player/next${query}`, {
+        method: "POST"
+    });
+}
+
+async function skipToPreviousTrack(deviceId) {
+    const query = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : "";
+
+    return spotifyRequest(`/me/player/previous${query}`, {
+        method: "POST"
+    });
+}
+
 async function getCurrentlyPlayingTrack() {
     return spotifyRequest("/me/player/currently-playing");
 }
@@ -176,6 +192,8 @@ module.exports = {
     getAvailableDevices,
     startPlayback,
     pausePlayback,
+    skipToNextTrack,
+    skipToPreviousTrack,
     getCurrentlyPlayingTrack,
     getRecentlyPlayedTracks,
     getSavedAlbums,

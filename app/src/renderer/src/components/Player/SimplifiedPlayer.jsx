@@ -3,7 +3,7 @@ import { usePlayer } from "../../context/PlayerContext.jsx";
 import "../../styles/simplified.css";
 
 function SimplifiedPlayer() {
-  const { currentTrack, isPlaying } = usePlayer();
+  const { currentTrack, isPlaying, isSpotifyConnected } = usePlayer();
 
   const trackTitle = currentTrack?.title || "No track playing";
   const artistName = currentTrack?.artist || "Connect to Spotify";
@@ -27,7 +27,7 @@ function SimplifiedPlayer() {
         <p className="simplified-album-name">{albumName}</p>
       </div>
 
-      <PlayerControls />
+      <PlayerControls disabled={!isSpotifyConnected} />
     </section>
   );
 }

@@ -1,64 +1,111 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import SearchResults from "../components/Search/SearchResults";
-import { useLibrary } from "../context/LibraryContext.jsx";
 import "../styles/search.css";
 
 function Search() {
-  const { albums, artists } = useLibrary();
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const [searchResults, setSearchResults] = useState({
+    albums: [],
+    artists: [],
+    songs: []
+  });
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [playbackError, setPlaybackError] = useState("");
 
-  const normalisedQuery = query.trim().toLowerCase();
+  useEffect(() => {
+    const trimmedQuery = query.trim();
 
-  const searchResults = useMemo(() => {
-    if (!normalisedQuery) {
-      return {
-        albums: [],
-        artists: [],
-        songs: []
-      };
+    if (!trimmedQuery) {
+      setSearchResults({ albums: [], artists: [], songs: [] });
+      setSearchError("");
+      setSearchLoading(false);
+      return;
     }
 
-    const matchingArtists = artists.filter((artist) =>
-      artist.name.toLowerCase().includes(normalisedQuery) ||
-      artist.genres.some((genre) => genre.toLowerCase().includes(normalisedQuery))
-    );
+    const controller = new AbortController();
+    const debounceId = window.setTimeout(async () => {
+      setSearchLoading(true);
+      setSearchError("");
 
-    const matchingAlbums = albums.filter((album) => {
-      const matchesAlbum = album.title.toLowerCase().includes(normalisedQuery);
-      const matchesArtist = album.artistName.toLowerCase().includes(normalisedQuery);
-      const matchesGenre = album.genre.toLowerCase().includes(normalisedQuery);
-      const matchesSong = album.songs.some((song) =>
-        song.title.toLowerCase().includes(normalisedQuery)
-      );
+      try {
+        const searchParams = new URLSearchParams({
+          q: trimmedQuery,
+          type: "album,artist,track",
+          limit: "8"
+        });
 
-      return matchesAlbum || matchesArtist || matchesGenre || matchesSong;
-    });
+        const response = await fetch(`http://127.0.0.1:5050/api/search?${searchParams.toString()}`, {
+          signal: controller.signal
+        });
 
-    const matchingSongs = albums.flatMap((album) =>
-      album.songs
-        .filter((song) =>
-          song.title.toLowerCase().includes(normalisedQuery) ||
-          album.title.toLowerCase().includes(normalisedQuery) ||
-          album.artistName.toLowerCase().includes(normalisedQuery)
-        )
-        .map((song) => ({
-          ...song,
-          albumId: album.id,
-          albumName: album.title,
-          artistName: album.artistName,
-          genre: album.genre
-        }))
-    );
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          throw new Error(errorData?.details || errorData?.error || "Failed to search Spotify");
+        }
 
-    return {
-      albums: matchingAlbums,
-      artists: matchingArtists,
-      songs: matchingSongs
+        const data = await response.json();
+        setSearchResults({
+          albums: data.albums || [],
+          artists: data.artists || [],
+          songs: data.tracks || []
+        });
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setSearchError(err.message);
+          setSearchResults({ albums: [], artists: [], songs: [] });
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearchLoading(false);
+        }
+      }
+    }, 400);
+
+    return () => {
+      window.clearTimeout(debounceId);
+      controller.abort();
     };
-  }, [albums, artists, normalisedQuery]);
+  }, [query]);
 
   function clearSearch() {
     setQuery("");
+    setPlaybackError("");
+  }
+
+  function handleAlbumSelect(album) {
+    if (!album?.id) return;
+    navigate(`/albums/${album.id}`);
+  }
+
+  async function handleSongSelect(song) {
+    setPlaybackError("");
+
+    if (!song?.uri) {
+      setPlaybackError("This track is not playable through Spotify.");
+      return;
+    }
+
+    try {
+      const response = await fetch("http://127.0.0.1:5050/api/spotify/play", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          uri: song.uri
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.details || errorData?.error || "Failed to play Spotify track");
+      }
+    } catch (err) {
+      setPlaybackError(err.message);
+    }
   }
 
   return (
@@ -71,7 +118,7 @@ function Search() {
 
       <section className="search-panel" aria-label="Search controls">
         <label className="search-label" htmlFor="search-input">
-          Search Physify demo library
+          Search Spotify
         </label>
 
         <div className="search-input-row">
@@ -79,7 +126,7 @@ function Search() {
             id="search-input"
             className="search-input"
             type="search"
-            placeholder="Try Demo Artist, Alternative, or Opening Track"
+            placeholder="Search artists, albums or tracks"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -90,11 +137,17 @@ function Search() {
         </div>
       </section>
 
+      {searchLoading && <p className="search-status-message">Searching Spotify...</p>}
+      {searchError && <p className="search-error-message">{searchError}</p>}
+      {playbackError && <p className="search-error-message">{playbackError}</p>}
+
       <SearchResults
         albums={searchResults.albums}
         artists={searchResults.artists}
         songs={searchResults.songs}
         query={query}
+        onAlbumSelect={handleAlbumSelect}
+        onSongSelect={handleSongSelect}
       />
     </main>
   );

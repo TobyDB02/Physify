@@ -4,7 +4,15 @@ import { usePlayer } from "../../context/PlayerContext.jsx";
 import "../../styles/layout.css";
 
 function PlayerBar() {
-  const { currentTrack, activeDevice, isSpotifyConnected } = usePlayer();
+  const {
+    currentTrack,
+    activeDevice,
+    isSpotifyConnected,
+    isPlaying,
+    playerLoading,
+    playerError,
+    refreshSpotifyPlayer
+  } = usePlayer();
   const [isMinimised, setIsMinimised] = useState(false);
   const [isCompactLayout, setIsCompactLayout] = useState(false);
 
@@ -36,6 +44,7 @@ function PlayerBar() {
   const trackArtist = currentTrack?.artist || "Connect to Spotify to view current playback";
   const deviceName = activeDevice?.name || "No active Spotify device";
   const deviceType = activeDevice?.type ? ` · ${activeDevice.type}` : "";
+  const playbackStatus = isPlaying ? "Now playing" : "Paused";
 
   return (
     <footer className={isCompactLayout && isMinimised ? "player-bar minimised" : "player-bar"}>
@@ -53,13 +62,23 @@ function PlayerBar() {
       <div className="player-track-info">
         <h3>{trackTitle}</h3>
         <p>{trackArtist}</p>
+        {isSpotifyConnected && <span className="player-playback-status">{playbackStatus}</span>}
       </div>
 
-      <PlayerControls />
+      <PlayerControls disabled={!isSpotifyConnected} />
 
       <div className="player-device-info">
         <p>{isSpotifyConnected ? "Connected Device" : "Device"}</p>
         <strong>{deviceName}{deviceType}</strong>
+        <button
+          className="player-refresh-button"
+          type="button"
+          onClick={refreshSpotifyPlayer}
+          disabled={playerLoading}
+        >
+          {playerLoading ? "Syncing..." : "Sync"}
+        </button>
+        {playerError && <span className="player-error-message">{playerError}</span>}
       </div>
     </footer>
   );

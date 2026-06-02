@@ -136,6 +136,35 @@ function Album() {
     }
   }
 
+  async function handlePlayTrack(song) {
+    setPlaybackError("");
+
+    if (!song?.uri) {
+      setPlaybackError("This track is not playable through Spotify.");
+      return;
+    }
+
+    try {
+      const response = await fetch("http://127.0.0.1:5050/api/spotify/play", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          uri: song.uri,
+          deviceId: selectedDeviceId || undefined
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.details || errorData?.error || "Failed to play Spotify track");
+      }
+    } catch (err) {
+      setPlaybackError(err.message);
+    }
+  }
+
   if (albumLoading) {
     return (
       <main className="page album-page">
@@ -259,11 +288,18 @@ function Album() {
         <div className="track-list">
           {selectedAlbum?.songs?.length ? (
             selectedAlbum.songs.map((song, index) => (
-              <div className="track-row" key={song.id || song.title}>
+              <button
+                className="track-row track-row-button"
+                type="button"
+                key={song.id || song.title}
+                onClick={() => handlePlayTrack(song)}
+                disabled={!song.uri}
+                aria-label={`Play ${song.title}`}
+              >
                 <span>{song.trackNumber || index + 1}</span>
                 <strong>{song.title}</strong>
                 <span>{song.playCount || 0} plays</span>
-              </div>
+              </button>
             ))
           ) : (
             <div className="track-row">

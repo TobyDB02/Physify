@@ -7,7 +7,9 @@ const {
   getAvailableDevices,
   getCurrentlyPlayingTrack,
   startPlayback,
-  pausePlayback
+  pausePlayback,
+  skipToNextTrack,
+  skipToPreviousTrack
 } = require("../services/spotifyApiService");
 
 let storedState = null;
@@ -244,6 +246,40 @@ router.post("/pause", async (req, res) => {
   } catch (err) {
     return res.status(500).json({
       error: "Failed to pause Spotify playback",
+      details: err.message
+    });
+  }
+});
+
+router.post("/next", async (req, res) => {
+  const { deviceId } = req.body;
+
+  try {
+    await skipToNextTrack(deviceId);
+
+    return res.json({
+      message: "Skipped to next Spotify track"
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to skip to next Spotify track",
+      details: err.message
+    });
+  }
+});
+
+router.post("/previous", async (req, res) => {
+  const { deviceId } = req.body;
+
+  try {
+    await skipToPreviousTrack(deviceId);
+
+    return res.json({
+      message: "Skipped to previous Spotify track"
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to skip to previous Spotify track",
       details: err.message
     });
   }
