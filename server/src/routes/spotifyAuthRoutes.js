@@ -2,6 +2,13 @@ const crypto = require("crypto");
 const express = require("express");
 const router = express.Router();
 const { saveTokens, getValidAccessToken, clearTokens } = require("../services/tokenService");
+const {
+  getCurrentPlayback,
+  getAvailableDevices,
+  getCurrentlyPlayingTrack,
+  startPlayback,
+  pausePlayback
+} = require("../services/spotifyApiService");
 
 let storedState = null;
 let storedCodeVerifier = null;
@@ -161,6 +168,82 @@ router.get("/me", async (req, res) => {
   } catch (err) {
     return res.status(500).json({
       error: "Spotify profile request failed",
+      details: err.message
+    });
+  }
+});
+
+router.get("/playback", async (req, res) => {
+  try {
+    const playback = await getCurrentPlayback();
+    return res.json(playback);
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to fetch Spotify playback",
+      details: err.message
+    });
+  }
+});
+
+router.get("/devices", async (req, res) => {
+  try {
+    const devices = await getAvailableDevices();
+    return res.json(devices);
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to fetch Spotify devices",
+      details: err.message
+    });
+  }
+});
+
+router.get("/current-track", async (req, res) => {
+  try {
+    const currentTrack = await getCurrentlyPlayingTrack();
+    return res.json(currentTrack);
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to fetch current Spotify track",
+      details: err.message
+    });
+  }
+});
+
+router.post("/play", async (req, res) => {
+  const { uri, uris, contextUri, deviceId } = req.body;
+
+  if (!uri && !Array.isArray(uris) && !contextUri) {
+    return res.status(400).json({
+      error: "A track uri, uris array, or contextUri is required"
+    });
+  }
+
+  try {
+    await startPlayback({ uri, uris, contextUri, deviceId });
+
+    return res.json({
+      message: "Spotify playback started"
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to start Spotify playback",
+      details: err.message
+    });
+  }
+});
+
+router.post("/pause", async (req, res) => {
+  const { deviceId } = req.body;
+
+  try {
+    await pausePlayback(deviceId);
+
+    return res.json({
+      message: "Spotify playback paused"
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to pause Spotify playback",
       details: err.message
     });
   }

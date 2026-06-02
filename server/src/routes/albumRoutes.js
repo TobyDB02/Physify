@@ -27,6 +27,7 @@ function mapSpotifyTrack(track) {
   return {
     id: track.id,
     title: track.name,
+    uri: track.uri,
     durationMs: track.duration_ms,
     durationSeconds: Math.round((track.duration_ms || 0) / 1000),
     trackNumber: track.track_number,
@@ -59,13 +60,6 @@ router.get("/saved", async (req, res) => {
     const spotifyLimit = Math.min(Math.max(requestedLimit, 1), 50);
 
     do {
-      console.log("Fetching saved albums:", {
-        limit: spotifyLimit,
-        offset,
-        currentAlbums: albums.length,
-        total
-      });
-
       const data = await getSavedAlbums(spotifyLimit, offset);
 
       if (!data.items.length) {

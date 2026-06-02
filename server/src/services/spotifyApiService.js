@@ -14,10 +14,31 @@ async function spotifyRequest(endpoint, options = {}) {
         }
     });
 
-    const data = await response.json();
+    const text = await response.text();
+    let data = null;
+
+    try {
+        data = text ? JSON.parse(text) : null;
+    } catch {
+        data = text;
+    }
 
     if (!response.ok) {
-        throw new Error(data.error?.message || "Spotify API request failed");
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("retry-after");
+            throw new Error(
+                retryAfter
+                    ? `Spotify rate limit exceeded. Try again in ${retryAfter} seconds.`
+                    : "Spotify rate limit exceeded. Try again later."
+            );
+        }
+
+        throw new Error(
+            data?.error?.message ||
+            data?.error_description ||
+            data ||
+            "Spotify API request failed"
+        );
     }
 
     return data;
@@ -29,6 +50,38 @@ async function getCurrentUserProfile() {
 
 async function getCurrentPlayback() {
     return spotifyRequest("/me/player");
+}
+
+async function getAvailableDevices() {
+    return spotifyRequest("/me/player/devices");
+}
+
+async function startPlayback({ uri, uris, contextUri, deviceId } = {}) {
+    const query = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : "";
+    const body = {};
+
+    if (Array.isArray(uris) && uris.length > 0) {
+        body.uris = uris;
+    } else if (uri) {
+        body.uris = [uri];
+    }
+
+    if (contextUri) {
+        body.context_uri = contextUri;
+    }
+
+    return spotifyRequest(`/me/player/play${query}`, {
+        method: "PUT",
+        body: JSON.stringify(body)
+    });
+}
+
+async function pausePlayback(deviceId) {
+    const query = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : "";
+
+    return spotifyRequest(`/me/player/pause${query}`, {
+        method: "PUT"
+    });
 }
 
 async function getCurrentlyPlayingTrack() {
@@ -69,6 +122,9 @@ module.exports = {
     spotifyRequest,
     getCurrentUserProfile,
     getCurrentPlayback,
+    getAvailableDevices,
+    startPlayback,
+    pausePlayback,
     getCurrentlyPlayingTrack,
     getRecentlyPlayedTracks,
     getSavedAlbums,

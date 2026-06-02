@@ -8,6 +8,10 @@ function Album() {
   const [selectedAlbum, setSelectedAlbum] = useState(null);
   const [albumLoading, setAlbumLoading] = useState(false);
   const [albumError, setAlbumError] = useState("");
+  const [playbackError, setPlaybackError] = useState("");
+  const [devices, setDevices] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState("");
+  const [devicesLoading, setDevicesLoading] = useState(false);
 
   useEffect(() => {
     async function loadAlbum() {
@@ -15,6 +19,7 @@ function Album() {
 
       setAlbumLoading(true);
       setAlbumError("");
+      setPlaybackError("");
 
       try {
         const response = await fetch(`http://127.0.0.1:5050/api/albums/${albumId}`);
@@ -36,6 +41,39 @@ function Album() {
 
     loadAlbum();
   }, [albumId]);
+
+  async function loadDevices() {
+    setDevicesLoading(true);
+
+    try {
+      const response = await fetch("http://127.0.0.1:5050/api/spotify/devices");
+
+      if (!response.ok) {
+        setDevices([]);
+        return;
+      }
+
+      const data = await response.json();
+      const availableDevices = data.devices || [];
+      setDevices(availableDevices);
+
+      const activeDevice = availableDevices.find((device) => device.is_active);
+
+      if (activeDevice) {
+        setSelectedDeviceId(activeDevice.id);
+      } else if (availableDevices[0]) {
+        setSelectedDeviceId(availableDevices[0].id);
+      }
+    } catch (err) {
+      setDevices([]);
+    } finally {
+      setDevicesLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDevices();
+  }, []);
 
   const albumStats = useMemo(() => {
     if (!selectedAlbum) {
@@ -66,6 +104,37 @@ function Album() {
       expEarned
     };
   }, [selectedAlbum]);
+
+  async function handlePlayAlbum() {
+    const firstTrack = selectedAlbum?.songs?.[0];
+
+    setPlaybackError("");
+
+    if (!firstTrack?.uri) {
+      setPlaybackError("This album does not have a playable first track.");
+      return;
+    }
+
+    try {
+      const response = await fetch("http://127.0.0.1:5050/api/spotify/play", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          uri: firstTrack.uri,
+          deviceId: selectedDeviceId || undefined
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.details || errorData?.error || "Failed to start playback");
+      }
+    } catch (err) {
+      setPlaybackError(err.message);
+    }
+  }
 
   if (albumLoading) {
     return (
@@ -116,8 +185,32 @@ function Album() {
           <p>{selectedAlbum ? selectedAlbum.artistName : "Artist name will appear here."}</p>
           {selectedAlbum && <p>{selectedAlbum.genre} · {selectedAlbum.completionPercentage}% listened</p>}
 
+          <div className="album-device-picker">
+            <label htmlFor="album-device-select">Playback device</label>
+            <select
+              id="album-device-select"
+              value={selectedDeviceId}
+              onChange={(event) => setSelectedDeviceId(event.target.value)}
+              disabled={devicesLoading || devices.length === 0}
+            >
+              {devices.length === 0 ? (
+                <option value="">No Spotify devices found</option>
+              ) : (
+                devices.map((device) => (
+                  <option value={device.id} key={device.id}>
+                    {device.name} {device.is_active ? "(active)" : ""}
+                  </option>
+                ))
+              )}
+            </select>
+
+            <button className="secondary-button" type="button" onClick={loadDevices}>
+              Refresh Devices
+            </button>
+          </div>
+
           <div className="album-actions">
-            <button className="primary-button" type="button">
+            <button className="primary-button" type="button" onClick={handlePlayAlbum}>
               Play Album
             </button>
 
@@ -129,6 +222,12 @@ function Album() {
               View Heatmap
             </button>
           </div>
+
+          {playbackError && (
+            <p className="album-playback-error">
+              {playbackError}
+            </p>
+          )}
         </div>
       </section>
 

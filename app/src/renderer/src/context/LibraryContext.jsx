@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const LibraryContext = createContext(null);
 
@@ -83,13 +83,15 @@ function LibraryProvider({ children }) {
   const [showArtistNames, setShowArtistNames] = useState(true);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState("");
+  const hasLoadedLibrary = useRef(false);
 
   async function loadSavedAlbums() {
     setLibraryLoading(true);
     setLibraryError("");
 
     try {
-      const response = await fetch("http://127.0.0.1:5050/api/albums/saved?all=true&limit=50");
+      const response = await fetch("http://127.0.0.1:5050/api/albums/saved?all=false&limit=20");
+      //const response = await fetch("http://127.0.0.1:5050/api/albums/saved?all=true&limit=50");
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
@@ -107,6 +109,9 @@ function LibraryProvider({ children }) {
   }
 
   useEffect(() => {
+    if (hasLoadedLibrary.current) return;
+
+    hasLoadedLibrary.current = true;
     loadSavedAlbums();
   }, []);
 
@@ -118,14 +123,14 @@ function LibraryProvider({ children }) {
 
       const matchesAlbum = album.title.toLowerCase().includes(normalisedQuery);
       const matchesArtist = album.artistName.toLowerCase().includes(normalisedQuery);
-      const matchesSong = album.songs.some((song) =>
+      const matchesSong = (album.songs || []).some((song) =>
         song.title.toLowerCase().includes(normalisedQuery)
       );
 
       return matchesAlbum || matchesArtist || matchesSong;
     });
 
-    return searchedAlbums.toSorted((firstAlbum, secondAlbum) => {
+    return [...searchedAlbums].sort((firstAlbum, secondAlbum) => {
       if (sortOption === "artist-name") {
         return firstAlbum.artistName.localeCompare(secondAlbum.artistName);
       }

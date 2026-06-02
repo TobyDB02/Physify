@@ -162,6 +162,10 @@ select {
   background: #777;
 }
 
+.spotify-status.connected .status-dot {
+  background: #1db954;
+}
+
 .topbar-button {
   padding: 10px 16px;
   border: none;

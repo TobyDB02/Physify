@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/home.css";
 import "../styles/elements.css";
@@ -6,18 +6,58 @@ import "../styles/elements.css";
 function Home() {
   const { isSpotifyConnected, connectSpotify, disconnectSpotify, activeDevice, isPlaying } = usePlayer();
 
+  const [spotifyProfile, setSpotifyProfile] = useState(null);
+  const [spotifyDevices, setSpotifyDevices] = useState([]);
+  const [connectionLoading, setConnectionLoading] = useState(false);
+  const [connectionError, setConnectionError] = useState("");
+
+  const spotifyConnected = Boolean(spotifyProfile) || isSpotifyConnected;
+  const connectedDevice = spotifyDevices.find((device) => device.is_active) || spotifyDevices[0] || activeDevice;
+
   function handleConnectSpotify() {
     window.open(
       "http://127.0.0.1:5050/api/spotify/login",
-      "_blank",
-      "width=500,height=700,noopener,noreferrer"
+      "spotify-login",
+      "width=500,height=700"
     );
+  }
+
+  async function refreshSpotifyConnection() {
+    setConnectionLoading(true);
+    setConnectionError("");
+
+    try {
+      const profileResponse = await fetch("http://127.0.0.1:5050/api/spotify/me");
+
+      if (!profileResponse.ok) {
+        setSpotifyProfile(null);
+        setSpotifyDevices([]);
+        return;
+      }
+
+      const profileData = await profileResponse.json();
+      setSpotifyProfile(profileData);
+      connectSpotify();
+
+      const devicesResponse = await fetch("http://127.0.0.1:5050/api/spotify/devices");
+
+      if (devicesResponse.ok) {
+        const devicesData = await devicesResponse.json();
+        setSpotifyDevices(devicesData.devices || []);
+      }
+    } catch (err) {
+      setConnectionError(err.message);
+      setSpotifyProfile(null);
+      setSpotifyDevices([]);
+    } finally {
+      setConnectionLoading(false);
+    }
   }
 
   useEffect(() => {
     function handleSpotifyMessage(event) {
       if (event.data?.type === "SPOTIFY_CONNECTED") {
-        connectSpotify();
+        refreshSpotifyConnection();
       }
     }
 
@@ -26,7 +66,25 @@ function Home() {
     return () => {
       window.removeEventListener("message", handleSpotifyMessage);
     };
-  }, [connectSpotify]);
+  }, []);
+
+  useEffect(() => {
+    refreshSpotifyConnection();
+  }, []);
+
+  async function handleDisconnectSpotify() {
+    try {
+      await fetch("http://127.0.0.1:5050/api/spotify/disconnect", {
+        method: "POST"
+      });
+    } catch (err) {
+      setConnectionError(err.message);
+    }
+
+    setSpotifyProfile(null);
+    setSpotifyDevices([]);
+    disconnectSpotify();
+  }
 
   function handleOpenSpotify() {
     window.open("https://open.spotify.com", "_blank", "noopener,noreferrer");
@@ -47,9 +105,10 @@ function Home() {
             <button
               className="primary-button"
               type="button"
-              onClick={isSpotifyConnected ? disconnectSpotify : handleConnectSpotify}
+              onClick={spotifyConnected ? handleDisconnectSpotify : handleConnectSpotify}
+              disabled={connectionLoading}
             >
-              {isSpotifyConnected ? "Disconnect Spotify" : "Connect to Spotify"}
+              {spotifyConnected ? "Disconnect Spotify" : "Connect to Spotify"}
             </button>
 
             <button className="secondary-button" type="button" onClick={handleOpenSpotify}>
@@ -59,14 +118,26 @@ function Home() {
 
           <div className="home-connection-summary">
             <p>
-              Status: <strong>{isSpotifyConnected ? "Connected" : "Not connected"}</strong>
+              Status: <strong>{spotifyConnected ? "Connected" : "Not connected"}</strong>
             </p>
+            {spotifyProfile && (
+              <p>
+                Account: <strong>{spotifyProfile.display_name || spotifyProfile.email || "Spotify user"}</strong>
+              </p>
+            )}
             <p>
-              Device: <strong>{activeDevice?.name || "No active Spotify device"}</strong>
+              Device: <strong>{connectedDevice?.name || "No active Spotify device"}</strong>
             </p>
+            {connectedDevice?.type && (
+              <p>
+                Device type: <strong>{connectedDevice.type}</strong>
+              </p>
+            )}
             <p>
               Playback: <strong>{isPlaying ? "Playing" : "Paused"}</strong>
             </p>
+            {connectionLoading && <p>Checking Spotify connection...</p>}
+            {connectionError && <p className="home-connection-error">{connectionError}</p>}
           </div>
         </div>
       </section>
@@ -78,8 +149,8 @@ function Home() {
           <article className="feature-card">
             <h3>Playback</h3>
             <p>
-              {isSpotifyConnected
-                ? "Physify is connected to the demo Spotify device and ready to track playback."
+              {spotifyConnected
+                ? `Physify is connected${connectedDevice?.name ? ` to ${connectedDevice.name}` : ""} and ready to control playback.`
                 : "Connect to Spotify to view current playback and controls."}
             </p>
           </article>
