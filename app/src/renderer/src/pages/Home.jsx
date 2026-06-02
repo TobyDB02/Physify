@@ -87,7 +87,14 @@ function Home() {
   }
 
   function handleOpenSpotify() {
-    window.open("https://open.spotify.com", "_blank", "noopener,noreferrer");
+    const spotifyWebPlayerUrl = "https://open.spotify.com/";
+
+    if (window.electronAPI?.openExternal) {
+      window.electronAPI.openExternal(spotifyWebPlayerUrl);
+      return;
+    }
+
+    window.open(spotifyWebPlayerUrl, "_blank", "noopener,noreferrer");
   }
 
   return (

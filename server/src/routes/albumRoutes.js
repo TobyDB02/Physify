@@ -17,6 +17,8 @@ function mapSpotifyAlbum(album) {
     totalTracks: album.total_tracks,
     coverImage: album.images?.[0]?.url || null,
     spotifyUrl: album.external_urls?.spotify || null,
+    uri: album.uri || `spotify:album:${album.id}`,
+    contextUri: album.uri || `spotify:album:${album.id}`,
     genre: album.genres?.[0] || "Unknown",
     completionPercentage: 0,
     songs: []
@@ -37,9 +39,30 @@ function mapSpotifyTrack(track) {
   };
 }
 
+function isLocalPacingError(message = "") {
+  return message.toLowerCase().includes("paced locally");
+}
+
+function isSpotifyRateLimitError(message = "") {
+  const safeMessage = message.toLowerCase();
+
+  return safeMessage.includes("rate limit") ||
+    safeMessage.includes("cooling down") ||
+    safeMessage.includes("429") ||
+    safeMessage.includes("retry-after");
+}
+
+function getRetrySecondsFromMessage(message = "") {
+  const retryMatch = message.match(/try again in\s+(\d+)\s+seconds?/i);
+
+  if (!retryMatch) return null;
+
+  return Number(retryMatch[1]) || null;
+}
+
 router.get("/saved", async (req, res) => {
-  const requestedLimit = Number(req.query.limit) || 50;
-  const fetchAll = req.query.all !== "false";
+  const requestedLimit = Number(req.query.limit) || 20;
+  const fetchAll = req.query.all === "true";
   const albums = [];
 
   try {
@@ -47,11 +70,13 @@ router.get("/saved", async (req, res) => {
       const offset = Number(req.query.offset) || 0;
       const data = await getSavedAlbums(requestedLimit, offset);
 
+      const items = data.items || [];
+
       return res.json({
-        total: data.total,
-        limit: data.limit,
-        offset: data.offset,
-        albums: data.items.map((item) => mapSpotifyAlbum(item.album))
+        total: data.total || items.length,
+        limit: data.limit || requestedLimit,
+        offset: data.offset || offset,
+        albums: items.map((item) => mapSpotifyAlbum(item.album))
       });
     }
 
@@ -62,14 +87,16 @@ router.get("/saved", async (req, res) => {
     do {
       const data = await getSavedAlbums(spotifyLimit, offset);
 
-      if (!data.items.length) {
+      const items = data.items || [];
+
+      if (!items.length) {
         break;
       }
 
-      total = data.total;
+      total = data.total || items.length;
 
-      albums.push(...data.items.map((item) => mapSpotifyAlbum(item.album)));
-      offset += data.items.length;
+      albums.push(...items.map((item) => mapSpotifyAlbum(item.album)));
+      offset += items.length;
     } while (albums.length < total);
 
     return res.json({
@@ -91,18 +118,48 @@ router.get("/:albumId", async (req, res) => {
 
   try {
     const album = await getAlbumById(albumId);
-    const tracks = await getAlbumTracks(albumId, 50, 0);
-
     const mappedAlbum = mapSpotifyAlbum(album);
 
-    return res.json({
-      ...mappedAlbum,
-      songs: tracks.items.map(mapSpotifyTrack)
-    });
+    try {
+      const tracks = await getAlbumTracks(albumId, 50, 0);
+
+      return res.json({
+        ...mappedAlbum,
+        songs: (tracks.items || []).map(mapSpotifyTrack),
+        trackListStatus: "loaded"
+      });
+    } catch (trackErr) {
+      const retryAfterSeconds = getRetrySecondsFromMessage(trackErr.message);
+
+      if (isLocalPacingError(trackErr.message)) {
+        return res.status(200).json({
+          ...mappedAlbum,
+          songs: [],
+          trackListStatus: "paced-locally",
+          trackListMessage: trackErr.message,
+          retryAfterSeconds
+        });
+      }
+
+      if (isSpotifyRateLimitError(trackErr.message)) {
+        return res.status(200).json({
+          ...mappedAlbum,
+          songs: [],
+          trackListStatus: "rate-limited",
+          trackListMessage: trackErr.message,
+          retryAfterSeconds
+        });
+      }
+
+      throw trackErr;
+    }
   } catch (err) {
-    return res.status(500).json({
+    const statusCode = isLocalPacingError(err.message) || isSpotifyRateLimitError(err.message) ? 429 : 500;
+
+    return res.status(statusCode).json({
       error: "Failed to fetch Spotify album",
-      details: err.message
+      details: err.message,
+      retryAfterSeconds: getRetrySecondsFromMessage(err.message)
     });
   }
 });

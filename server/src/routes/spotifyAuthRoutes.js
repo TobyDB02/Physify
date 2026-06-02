@@ -55,6 +55,7 @@ router.get("/login", (req, res) => {
     "user-read-playback-state",
     "user-read-currently-playing",
     "user-read-recently-played",
+    "user-modify-playback-state",
     "streaming"
   ];
 
@@ -213,12 +214,6 @@ router.get("/current-track", async (req, res) => {
 
 router.post("/play", async (req, res) => {
   const { uri, uris, contextUri, deviceId } = req.body;
-
-  if (!uri && !Array.isArray(uris) && !contextUri) {
-    return res.status(400).json({
-      error: "A track uri, uris array, or contextUri is required"
-    });
-  }
 
   try {
     await startPlayback({ uri, uris, contextUri, deviceId });

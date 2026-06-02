@@ -1,8 +1,14 @@
-
-
+import ArtistCard from "../Artists/ArtistCard";
 import "../../styles/search.css";
 
-function SearchResults({ albums = [], artists = [], songs = [], query = "" }) {
+function SearchResults({
+  albums = [],
+  artists = [],
+  songs = [],
+  query = "",
+  onAlbumSelect,
+  onSongSelect
+}) {
   const hasQuery = query.trim().length > 0;
   const hasResults = albums.length > 0 || artists.length > 0 || songs.length > 0;
 
@@ -10,7 +16,7 @@ function SearchResults({ albums = [], artists = [], songs = [], query = "" }) {
     return (
       <section className="search-results empty-state" aria-label="Search results">
         <h2>Search Results</h2>
-        <p>Enter an artist, album or song name to search your demo Physify library.</p>
+        <p>Enter an artist, album or song name to search Spotify.</p>
       </section>
     );
   }
@@ -38,14 +44,17 @@ function SearchResults({ albums = [], artists = [], songs = [], query = "" }) {
           <h3>Artists</h3>
           <div className="search-result-list">
             {artists.map((artist) => (
-              <article className="search-result-card" key={artist.id}>
-                <div className="search-result-artwork">Artist</div>
-                <div>
-                  <h4>{artist.name}</h4>
-                  <p>{artist.genres.join(", ")}</p>
-                  <p>Discography listened: {artist.discographyCompletion}%</p>
-                </div>
-              </article>
+              <ArtistCard
+                key={artist.id || artist.name}
+                artist={{
+                  ...artist,
+                  name: artist.name || "Unknown Artist",
+                  genres: artist.genres || [],
+                  imageUrl: artist.imageUrl || null,
+                  discographyCompletion: artist.discographyCompletion || 0,
+                  isFollowed: artist.isFollowed || false
+                }}
+              />
             ))}
           </div>
         </div>
@@ -55,25 +64,33 @@ function SearchResults({ albums = [], artists = [], songs = [], query = "" }) {
         <div className="search-result-group">
           <h3>Albums</h3>
           <div className="search-result-list">
-            {albums.map((album) => (
-              <article
-                className={album.listened ? "search-result-card" : "search-result-card unlistened"}
-                key={album.id}
-              >
-                <div className="search-result-artwork">
-                  {album.coverImage ? (
-                    <img src={album.coverImage} alt={`${album.title} cover`} />
-                  ) : (
-                    "Album"
-                  )}
-                </div>
-                <div>
-                  <h4>{album.title}</h4>
-                  <p>{album.artistName}</p>
-                  <p>{album.genre} · {album.completionPercentage}% listened</p>
-                </div>
-              </article>
-            ))}
+            {albums.map((album) => {
+              const albumTitle = album.title || "Unknown Album";
+              const artistName = album.artistName || "Unknown Artist";
+
+              return (
+                <button
+                  className={album.listened ? "search-result-card" : "search-result-card unlistened"}
+                  key={album.id || albumTitle}
+                  type="button"
+                  onClick={() => onAlbumSelect?.(album)}
+                  disabled={!onAlbumSelect}
+                >
+                  <div className="search-result-artwork">
+                    {album.coverImage ? (
+                      <img src={album.coverImage} alt={`${albumTitle} cover`} />
+                    ) : (
+                      "Album"
+                    )}
+                  </div>
+                  <div>
+                    <h4>{albumTitle}</h4>
+                    <p>{artistName}</p>
+                    <p>{album.releaseDate || album.genre || "Album"}</p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -82,16 +99,34 @@ function SearchResults({ albums = [], artists = [], songs = [], query = "" }) {
         <div className="search-result-group">
           <h3>Songs</h3>
           <div className="search-result-list">
-            {songs.map((song) => (
-              <article className="search-result-card compact" key={song.id}>
-                <div className="search-result-artwork">Song</div>
-                <div>
-                  <h4>{song.title}</h4>
-                  <p>{song.artistName} · {song.albumName}</p>
-                  <p>{song.playCount} play{song.playCount === 1 ? "" : "s"}</p>
-                </div>
-              </article>
-            ))}
+            {songs.map((song) => {
+              const songTitle = song.title || "Unknown Track";
+              const albumName = song.albumName || "Unknown Album";
+              const artistName = song.artistName || "Unknown Artist";
+
+              return (
+                <button
+                  className="search-result-card compact"
+                  key={song.id || songTitle}
+                  type="button"
+                  onClick={() => onSongSelect?.(song)}
+                  disabled={!song.uri || !onSongSelect}
+                >
+                  <div className="search-result-artwork">
+                    {song.coverImage ? (
+                      <img src={song.coverImage} alt={`${albumName} cover`} />
+                    ) : (
+                      "Song"
+                    )}
+                  </div>
+                  <div>
+                    <h4>{songTitle}</h4>
+                    <p>{artistName} · {albumName}</p>
+                    <p>{song.durationMs ? `${Math.round(song.durationMs / 1000)} seconds` : "Track"}</p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

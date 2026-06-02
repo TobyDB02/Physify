@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useLibrary } from "../context/LibraryContext.jsx";
 import CoverFlow from "../components/Library/CoverFlow";
 import AlbumGrid from "../components/Library/AlbumGrid";
@@ -7,6 +8,7 @@ import LibraryFilters from "../components/Library/LibraryFilters";
 import "../styles/library.css";
 
 function Library() {
+  const navigate = useNavigate();
   const {
     filteredAlbums,
     searchQuery,
@@ -33,6 +35,20 @@ function Library() {
   const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
   const [selectedListenStatus, setSelectedListenStatus] = useState("all");
 
+  const libraryCooldownMs = 24 * 60 * 60 * 1000;
+  const [lastLibraryUpdateAt, setLastLibraryUpdateAt] = useState(() => {
+    return Number(window.localStorage.getItem("physifyLastLibraryUpdateAt") || 0);
+  });
+  const [currentTime, setCurrentTime] = useState(Date.now());
+
+  const isRateLimitError = libraryError.toLowerCase().includes("rate limit") ||
+    libraryError.toLowerCase().includes("cooling down");
+
+  const libraryCooldownEndsAt = lastLibraryUpdateAt + libraryCooldownMs;
+  const libraryCooldownRemainingMs = Math.max(libraryCooldownEndsAt - currentTime, 0);
+  const isLibraryCooldownActive = libraryCooldownRemainingMs > 0;
+  const libraryCooldownText = formatCooldownTime(libraryCooldownRemainingMs);
+
   const libraryFilterAlbums = useMemo(() => {
     return filteredAlbums.filter((album) => {
       const matchesGenre =
@@ -52,6 +68,52 @@ function Library() {
       return matchesGenre && matchesArtistLetter && matchesListenStatus;
     });
   }, [filteredAlbums, selectedGenre, selectedGenres, selectedArtistLetter, selectedListenStatus, viewMode]);
+
+  useEffect(() => {
+    const countdownTimer = window.setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 1000);
+
+    return () => {
+      window.clearInterval(countdownTimer);
+    };
+  }, []);
+
+  function formatCooldownTime(milliseconds) {
+    if (milliseconds <= 0) return "0s";
+
+    const totalSeconds = Math.ceil(milliseconds / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    if (minutes > 0) {
+      return `${minutes}m ${seconds}s`;
+    }
+
+    return `${seconds}s`;
+  }
+
+  async function handleLibraryUpdate(loadLibraryFunction) {
+    if (libraryLoading || isLibraryCooldownActive) return;
+
+    const confirmed = window.confirm(
+      "You can only update your library ONCE per day, are you sure you would like to do this?"
+    );
+
+    if (!confirmed) return;
+
+    const updateStartedAt = Date.now();
+    window.localStorage.setItem("physifyLastLibraryUpdateAt", String(updateStartedAt));
+    setLastLibraryUpdateAt(updateStartedAt);
+    setCurrentTime(updateStartedAt);
+
+    await loadLibraryFunction();
+  }
 
   function toggleGenreFilter(genre) {
     setSelectedGenres((previousGenres) => {
@@ -133,8 +195,8 @@ function Library() {
         <button
           className="secondary-button"
           type="button"
-          onClick={loadPreviewLibrary}
-          disabled={libraryLoading}
+          onClick={() => handleLibraryUpdate(loadPreviewLibrary)}
+          disabled={libraryLoading || isRateLimitError || isLibraryCooldownActive}
         >
           Load Preview
         </button>
@@ -142,14 +204,34 @@ function Library() {
         <button
           className="primary-button"
           type="button"
-          onClick={loadFullLibrary}
-          disabled={libraryLoading}
+          onClick={() => handleLibraryUpdate(loadFullLibrary)}
+          disabled={libraryLoading || isRateLimitError || isLibraryCooldownActive}
         >
           Load Full Library
         </button>
 
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => navigate("/albums/5ra51AaWF3iVebyhlZ1aqq")}
+        >
+          Open Test Album
+        </button>
+
+        {isLibraryCooldownActive && (
+          <p className="library-cooldown-message">
+            Library update cooldown active. You can update again in {libraryCooldownText}.
+          </p>
+        )}
+
         {libraryLoading && <p className="library-loading-message">Loading Spotify library...</p>}
-        {libraryError && <p className="library-error">{libraryError}</p>}
+        {libraryError && (
+          <p className="library-error">
+            {isRateLimitError
+              ? `${libraryError} Existing library results will remain available while Spotify cools down.`
+              : libraryError}
+          </p>
+        )}
       </section>
 
       <LibraryFilters

@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import AlbumHeatmap from "../components/Stats/AlbumHeatmap";
-import "../styles/library.css";
+import { usePlayer } from "../context/PlayerContext.jsx";
+import "../styles/albums.css";
 
 function Album() {
   const { albumId } = useParams();
-  const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const albumFromNavigation = location.state?.album || null;
+  const { playTrack, setIsPlaying } = usePlayer();
+  const [selectedAlbum, setSelectedAlbum] = useState(() => {
+    if (!albumFromNavigation) return null;
+
+    return createAlbumFromSearchResult(albumFromNavigation);
+  });
   const [albumLoading, setAlbumLoading] = useState(false);
+  const [albumRetryMessage, setAlbumRetryMessage] = useState("");
   const [albumError, setAlbumError] = useState("");
   const [playbackError, setPlaybackError] = useState("");
   const [devices, setDevices] = useState([]);
@@ -17,30 +27,140 @@ function Album() {
     async function loadAlbum() {
       if (!albumId) return;
 
-      setAlbumLoading(true);
+      setAlbumLoading(!albumFromNavigation);
+      setAlbumRetryMessage("Checking album data...");
       setAlbumError("");
       setPlaybackError("");
 
+      if (albumFromNavigation) {
+        setSelectedAlbum((currentAlbum) => currentAlbum || createAlbumFromSearchResult(albumFromNavigation));
+        setAlbumRetryMessage("Showing cached search data while checking for the track list...");
+      }
+
       try {
-        const response = await fetch(`http://127.0.0.1:5050/api/albums/${albumId}`);
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => null);
-          throw new Error(errorData?.details || errorData?.error || "Failed to load album");
-        }
-
-        const data = await response.json();
+        const data = await fetchAlbumWithRetries(albumId);
         setSelectedAlbum(data);
       } catch (err) {
-        setAlbumError(err.message);
-        setSelectedAlbum(null);
+        const isRateLimitError = isSpotifyRateLimitError(err.message);
+
+        if (isRateLimitError && albumId) {
+          setSelectedAlbum(createFallbackSpotifyAlbum(albumId));
+          setAlbumError("");
+          setPlaybackError("Spotify album details are rate-limited, so a playback-only album test view is being shown.");
+        } else {
+          setAlbumError(err.message);
+          setSelectedAlbum(null);
+        }
       } finally {
+        setAlbumRetryMessage("");
         setAlbumLoading(false);
       }
     }
 
     loadAlbum();
-  }, [albumId]);
+  }, [albumId, albumFromNavigation]);
+
+  function createAlbumFromSearchResult(album) {
+    return {
+      id: album.id,
+      title: album.title || "Unknown Album",
+      artistName: album.artistName || "Unknown Artist",
+      artistId: album.artistId || null,
+      releaseDate: album.releaseDate || "",
+      totalTracks: album.totalTracks || 0,
+      genre: album.genre || "Spotify",
+      completionPercentage: album.completionPercentage || 0,
+      coverImage: album.coverImage || null,
+      spotifyUrl: album.spotifyUrl || null,
+      contextUri: album.uri || `spotify:album:${album.id}`,
+      songs: album.songs || [],
+      isSearchPreviewAlbum: true
+    };
+  }
+
+  function waitForRetry(ms) {
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
+
+  function isSpotifyRateLimitError(message = "") {
+    const safeMessage = message.toLowerCase();
+
+    return safeMessage.includes("rate limit") ||
+      safeMessage.includes("cooling down") ||
+      safeMessage.includes("429") ||
+      safeMessage.includes("retry-after");
+  }
+
+  function isLocalPacingError(message = "") {
+    return message.toLowerCase().includes("paced locally");
+  }
+
+  function getRetrySecondsFromMessage(message = "") {
+    const retryMatch = message.match(/try again in\s+(\d+)\s+seconds?/i);
+
+    if (!retryMatch) return 10;
+
+    return Number(retryMatch[1]) || 10;
+  }
+
+  async function fetchAlbumWithRetries(id, maxAttempts = 3) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      setAlbumRetryMessage(`Checking album data... attempt ${attempt} of ${maxAttempts}`);
+
+      try {
+        const response = await fetch(`http://127.0.0.1:5050/api/albums/${id}`);
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          const message = errorData?.details || errorData?.error || "Failed to load album";
+
+          throw new Error(message);
+        }
+
+        const data = await response.json();
+
+        if (!data || !data.id) {
+          throw new Error("Spotify returned no album data");
+        }
+
+        return data;
+      } catch (err) {
+        const isFinalAttempt = attempt === maxAttempts;
+        const isLocalPacing = isLocalPacingError(err.message);
+        const isRateLimitError = isSpotifyRateLimitError(err.message) && !isLocalPacing;
+
+        if (isLocalPacing) {
+          const retrySeconds = getRetrySecondsFromMessage(err.message);
+          setAlbumRetryMessage(`Album data is being paced by Physify. Stay on this page for ${retrySeconds} seconds and it will check again.`);
+          await waitForRetry(retrySeconds * 1000);
+          continue;
+        }
+
+        if (isRateLimitError || isFinalAttempt) {
+          throw err;
+        }
+
+        setAlbumRetryMessage(`No album data yet. Retrying in 1.5 seconds... attempt ${attempt + 1} of ${maxAttempts}`);
+        await waitForRetry(1500);
+      }
+    }
+
+    throw new Error("Failed to load album");
+  }
+
+  function createFallbackSpotifyAlbum(id) {
+    return {
+      id,
+      title: "Spotify Album Test",
+      artistName: "Open in Spotify for full album details",
+      genre: "Spotify",
+      completionPercentage: 0,
+      coverImage: null,
+      contextUri: `spotify:album:${id}`,
+      songs: [],
+      isFallbackAlbum: true
+    };
+  }
 
   async function loadDevices() {
     setDevicesLoading(true);
@@ -107,11 +227,13 @@ function Album() {
 
   async function handlePlayAlbum() {
     const firstTrack = selectedAlbum?.songs?.[0];
+    const contextUri = selectedAlbum?.contextUri || (selectedAlbum?.id ? `spotify:album:${selectedAlbum.id}` : null);
 
     setPlaybackError("");
+    setIsPlaying(false);
 
-    if (!firstTrack?.uri) {
-      setPlaybackError("This album does not have a playable first track.");
+    if (!firstTrack?.uri && !contextUri) {
+      setPlaybackError("This album does not have a playable track or Spotify album context.");
       return;
     }
 
@@ -122,7 +244,8 @@ function Album() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          uri: firstTrack.uri,
+          uri: firstTrack?.uri || undefined,
+          contextUri: firstTrack?.uri ? undefined : contextUri,
           deviceId: selectedDeviceId || undefined
         })
       });
@@ -131,6 +254,30 @@ function Album() {
         const errorData = await response.json().catch(() => null);
         throw new Error(errorData?.details || errorData?.error || "Failed to start playback");
       }
+
+      if (firstTrack?.uri) {
+        playTrack({
+          id: firstTrack.id,
+          title: firstTrack.title || "Unknown Track",
+          artist: selectedAlbum?.artistName || "Unknown Artist",
+          album: selectedAlbum?.title || "Unknown Album",
+          albumCover: selectedAlbum?.coverImage || null,
+          durationMs: firstTrack.durationMs || (firstTrack.durationSeconds ? firstTrack.durationSeconds * 1000 : 0),
+          progressMs: 0,
+          uri: firstTrack.uri
+        });
+      } else {
+        playTrack({
+          id: selectedAlbum?.id || "spotify-album-context",
+          title: selectedAlbum?.title || "Spotify Album",
+          artist: selectedAlbum?.artistName || "Unknown Artist",
+          album: selectedAlbum?.title || "Spotify Album",
+          albumCover: selectedAlbum?.coverImage || null,
+          durationMs: 0,
+          progressMs: 0,
+          uri: contextUri
+        });
+      }
     } catch (err) {
       setPlaybackError(err.message);
     }
@@ -138,6 +285,7 @@ function Album() {
 
   async function handlePlayTrack(song) {
     setPlaybackError("");
+    setIsPlaying(false);
 
     if (!song?.uri) {
       setPlaybackError("This track is not playable through Spotify.");
@@ -160,6 +308,17 @@ function Album() {
         const errorData = await response.json().catch(() => null);
         throw new Error(errorData?.details || errorData?.error || "Failed to play Spotify track");
       }
+
+      playTrack({
+        id: song.id,
+        title: song.title || "Unknown Track",
+        artist: selectedAlbum?.artistName || "Unknown Artist",
+        album: selectedAlbum?.title || "Unknown Album",
+        albumCover: selectedAlbum?.coverImage || null,
+        durationMs: song.durationMs || (song.durationSeconds ? song.durationSeconds * 1000 : 0),
+        progressMs: 0,
+        uri: song.uri
+      });
     } catch (err) {
       setPlaybackError(err.message);
     }
@@ -171,7 +330,7 @@ function Album() {
         <section className="page-header">
           <p className="eyebrow-text">Album details</p>
           <h1>Loading album...</h1>
-          <p>Fetching album details and track list from Spotify.</p>
+          <p className="album-retry-message">{albumRetryMessage || "Fetching album details and track list from Spotify."}</p>
         </section>
       </main>
     );
@@ -189,9 +348,27 @@ function Album() {
     );
   }
 
+  if (!selectedAlbum) {
+    return (
+      <main className="page album-page">
+        <section className="page-header album-page-header">
+          <button className="secondary-button album-back-button" type="button" onClick={() => navigate(-1)}>
+            ← Back
+          </button>
+          <p className="eyebrow-text">Album details</p>
+          <h1>Album not available</h1>
+          <p>No album data has been loaded yet. Go back and open the album again.</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="page album-page">
-      <section className="page-header">
+      <section className="page-header album-page-header">
+        <button className="secondary-button album-back-button" type="button" onClick={() => navigate(-1)}>
+          ← Back
+        </button>
         <p className="eyebrow-text">Album details</p>
         <h1>{selectedAlbum ? selectedAlbum.title : "Album"}</h1>
         <p>
@@ -212,7 +389,18 @@ function Album() {
           <p className="eyebrow-text">Selected album</p>
           <h2>{selectedAlbum ? selectedAlbum.title : "No album selected"}</h2>
           <p>{selectedAlbum ? selectedAlbum.artistName : "Artist name will appear here."}</p>
-          {selectedAlbum && <p>{selectedAlbum.genre} · {selectedAlbum.completionPercentage}% listened</p>}
+
+          {selectedAlbum.isFallbackAlbum ? (
+            <p>Spotify album metadata is unavailable right now, but playback can still be attempted through the album URI.</p>
+          ) : selectedAlbum.isSearchPreviewAlbum && !selectedAlbum.songs?.length ? (
+            <p>Showing cached search data now. The track list will appear if Spotify allows the album lookup.</p>
+          ) : (
+            <p>{selectedAlbum.genre} · {selectedAlbum.completionPercentage}% listened</p>
+          )}
+
+          {albumRetryMessage && !albumLoading && (
+            <p className="album-retry-message">{albumRetryMessage}</p>
+          )}
 
           <div className="album-device-picker">
             <label htmlFor="album-device-select">Playback device</label>
@@ -243,7 +431,7 @@ function Album() {
               Play Album
             </button>
 
-            <button className="secondary-button" type="button">
+            <button className="secondary-button" type="button" disabled>
               Shuffle
             </button>
 
@@ -258,28 +446,6 @@ function Album() {
             </p>
           )}
         </div>
-      </section>
-
-      <section className="album-stats-grid" aria-label="Album listening stats">
-        <article className="feature-card">
-          <h3>Album Plays</h3>
-          <p>{albumStats.totalPlays} plays</p>
-        </article>
-
-        <article className="feature-card">
-          <h3>Songs Heard</h3>
-          <p>{albumStats.songsHeard} / {albumStats.totalSongs}</p>
-        </article>
-
-        <article className="feature-card">
-          <h3>Total Minutes</h3>
-          <p>{albumStats.totalMinutes} minutes</p>
-        </article>
-
-        <article className="feature-card">
-          <h3>EXP Earned</h3>
-          <p>{albumStats.expEarned} EXP</p>
-        </article>
       </section>
 
       <section className="track-list-section">
@@ -311,7 +477,7 @@ function Album() {
         </div>
       </section>
 
-      <AlbumHeatmap album={selectedAlbum} />
+      {!selectedAlbum.isFallbackAlbum && <AlbumHeatmap album={selectedAlbum} />}
     </main>
   );
 }

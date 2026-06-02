@@ -1,18 +1,26 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import SearchResults from "../components/Search/SearchResults";
+import { usePlayer } from "../context/PlayerContext.jsx";
+import { useSearch } from "../context/SearchContext.jsx";
 import "../styles/search.css";
 
 function Search() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const [searchResults, setSearchResults] = useState({
-    albums: [],
-    artists: [],
-    songs: []
-  });
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState("");
+  const { playTrack, setIsPlaying } = usePlayer();
+  const {
+    query,
+    setQuery,
+    searchResults,
+    setSearchResults,
+    searchLoading,
+    setSearchLoading,
+    searchError,
+    setSearchError,
+    lastSearchQuery,
+    clearSearch,
+    saveSearchResults
+  } = useSearch();
   const [playbackError, setPlaybackError] = useState("");
 
   useEffect(() => {
@@ -20,6 +28,12 @@ function Search() {
 
     if (!trimmedQuery) {
       setSearchResults({ albums: [], artists: [], songs: [] });
+      setSearchError("");
+      setSearchLoading(false);
+      return;
+    }
+
+    if (trimmedQuery === lastSearchQuery && searchResults.albums.length + searchResults.artists.length + searchResults.songs.length > 0) {
       setSearchError("");
       setSearchLoading(false);
       return;
@@ -47,11 +61,7 @@ function Search() {
         }
 
         const data = await response.json();
-        setSearchResults({
-          albums: data.albums || [],
-          artists: data.artists || [],
-          songs: data.tracks || []
-        });
+        saveSearchResults(trimmedQuery, data);
       } catch (err) {
         if (err.name !== "AbortError") {
           setSearchError(err.message);
@@ -68,20 +78,25 @@ function Search() {
       window.clearTimeout(debounceId);
       controller.abort();
     };
-  }, [query]);
+  }, [query, lastSearchQuery, searchResults.albums.length, searchResults.artists.length, searchResults.songs.length, saveSearchResults, setSearchError, setSearchLoading, setSearchResults]);
 
-  function clearSearch() {
-    setQuery("");
+  function handleClearSearch() {
+    clearSearch();
     setPlaybackError("");
   }
 
   function handleAlbumSelect(album) {
     if (!album?.id) return;
-    navigate(`/albums/${album.id}`);
+    navigate(`/albums/${album.id}`, {
+      state: {
+        album
+      }
+    });
   }
 
   async function handleSongSelect(song) {
     setPlaybackError("");
+    setIsPlaying(false);
 
     if (!song?.uri) {
       setPlaybackError("This track is not playable through Spotify.");
@@ -103,6 +118,17 @@ function Search() {
         const errorData = await response.json().catch(() => null);
         throw new Error(errorData?.details || errorData?.error || "Failed to play Spotify track");
       }
+
+      playTrack({
+        id: song.id,
+        title: song.title || "Unknown Track",
+        artist: song.artistName || "Unknown Artist",
+        album: song.albumName || "Unknown Album",
+        albumCover: song.coverImage || null,
+        durationMs: song.durationMs || 0,
+        progressMs: 0,
+        uri: song.uri
+      });
     } catch (err) {
       setPlaybackError(err.message);
     }
@@ -131,7 +157,7 @@ function Search() {
             onChange={(event) => setQuery(event.target.value)}
           />
 
-          <button className="secondary-button" type="button" onClick={clearSearch}>
+          <button className="secondary-button" type="button" onClick={handleClearSearch}>
             Clear
           </button>
         </div>

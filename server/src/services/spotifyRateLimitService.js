@@ -1,4 +1,106 @@
 const requestCooldowns = new Map();
+const requestPacing = new Map();
+const requestCounts = new Map();
+
+const requestCountWindows = new Map();
+
+const DETAIL_REQUEST_WINDOW_MS = 60 * 60 * 1000;
+const DETAIL_REQUEST_FAST_LIMIT = 5;
+const DETAIL_REQUEST_FAST_GAP_MS = 10 * 1000;
+const DETAIL_REQUEST_SLOW_GAP_MS = 30 * 1000;
+
+function getWindowedRequestCount(pacingKey) {
+    const now = Date.now();
+    const currentWindow = requestCountWindows.get(pacingKey);
+
+    if (!currentWindow || now - currentWindow.startedAt > DETAIL_REQUEST_WINDOW_MS) {
+        requestCountWindows.set(pacingKey, {
+            startedAt: now,
+            count: 0
+        });
+
+        return 0;
+    }
+
+    return currentWindow.count;
+}
+
+function incrementWindowedRequestCount(pacingKey) {
+    const now = Date.now();
+    const currentWindow = requestCountWindows.get(pacingKey);
+
+    if (!currentWindow || now - currentWindow.startedAt > DETAIL_REQUEST_WINDOW_MS) {
+        requestCountWindows.set(pacingKey, {
+            startedAt: now,
+            count: 1
+        });
+        return;
+    }
+
+    requestCountWindows.set(pacingKey, {
+        ...currentWindow,
+        count: currentWindow.count + 1
+    });
+}
+
+function getPacingRuleMs(endpoint, method = "GET") {
+    if (method !== "GET") return 0;
+
+    if (endpoint.startsWith("/me/player")) return 0;
+    if (endpoint.startsWith("/me/albums")) return 24 * 60 * 60 * 1000;
+    if (endpoint.startsWith("/search")) return 3 * 1000;
+
+    if (endpoint.startsWith("/albums/") || endpoint.startsWith("/artists/")) {
+        const pacingKey = getPacingKey(endpoint, method);
+        const requestCount = getWindowedRequestCount(pacingKey);
+
+        return requestCount < DETAIL_REQUEST_FAST_LIMIT ? DETAIL_REQUEST_FAST_GAP_MS : DETAIL_REQUEST_SLOW_GAP_MS;
+    }
+
+    return 0;
+}
+
+function getPacingKey(endpoint, method = "GET") {
+    if (endpoint.startsWith("/me/albums")) return `${method}:/me/albums`;
+    if (endpoint.startsWith("/search")) return `${method}:/search`;
+    if (endpoint.startsWith("/albums/")) return `${method}:/albums`;
+    if (endpoint.startsWith("/artists/")) return `${method}:/artists`;
+
+    return `${method}:${endpoint}`;
+}
+
+function getPacingWaitSeconds(endpoint, method = "GET") {
+    const minimumGapMs = getPacingRuleMs(endpoint, method);
+
+    if (minimumGapMs <= 0) return 0;
+
+    const pacingKey = getPacingKey(endpoint, method);
+    const lastRequestAt = requestPacing.get(pacingKey);
+
+    if (!lastRequestAt) return 0;
+
+    const nextAllowedAt = lastRequestAt + minimumGapMs;
+
+    if (Date.now() >= nextAllowedAt) return 0;
+
+    return Math.max(Math.ceil((nextAllowedAt - Date.now()) / 1000), 0);
+}
+
+function canStartSpotifyRequest(endpoint, method = "GET") {
+    return getPacingWaitSeconds(endpoint, method) === 0;
+}
+
+function recordSpotifyRequest(endpoint, method = "GET") {
+    const minimumGapMs = getPacingRuleMs(endpoint, method);
+
+    if (minimumGapMs <= 0) return;
+
+    const pacingKey = getPacingKey(endpoint, method);
+
+    requestPacing.set(pacingKey, Date.now());
+    requestCounts.set(pacingKey, (requestCounts.get(pacingKey) || 0) + 1);
+    incrementWindowedRequestCount(pacingKey);
+}
 
 function isRequestCoolingDown(key) {
     const nextAllowedAt = requestCooldowns.get(key);
@@ -14,13 +116,25 @@ function isRequestCoolingDown(key) {
 }
 
 function setRequestCooldown(key, cooldownMs) {
-    requestCooldowns.set(key, Date.now() + cooldownMs);
+    const safeCooldownMs = Number(cooldownMs);
+
+    if (!Number.isFinite(safeCooldownMs) || safeCooldownMs <= 0) return;
+
+    const nextAllowedAt = Date.now() + safeCooldownMs;
+    const existingNextAllowedAt = requestCooldowns.get(key) || 0;
+
+    requestCooldowns.set(key, Math.max(existingNextAllowedAt, nextAllowedAt));
 }
 
 function getRemainingCooldownSeconds(key) {
     const nextAllowedAt = requestCooldowns.get(key);
 
     if (!nextAllowedAt) return 0;
+
+    if (Date.now() >= nextAllowedAt) {
+        requestCooldowns.delete(key);
+        return 0;
+    }
 
     return Math.max(Math.ceil((nextAllowedAt - Date.now()) / 1000), 0);
 }
@@ -31,6 +145,43 @@ function clearRequestCooldown(key) {
 
 function clearAllRequestCooldowns() {
     requestCooldowns.clear();
+    requestPacing.clear();
+    requestCounts.clear();
+    requestCountWindows.clear();
+}
+
+function getActiveCooldowns() {
+    const activeCooldowns = [];
+
+    for (const [key, nextAllowedAt] of requestCooldowns.entries()) {
+        if (Date.now() >= nextAllowedAt) {
+            requestCooldowns.delete(key);
+            continue;
+        }
+
+        activeCooldowns.push({
+            key,
+            remainingSeconds: Math.max(Math.ceil((nextAllowedAt - Date.now()) / 1000), 0)
+        });
+    }
+
+    return activeCooldowns;
+}
+
+function getPacingStatus(endpoint, method = "GET") {
+    const pacingKey = getPacingKey(endpoint, method);
+    const minimumGapMs = getPacingRuleMs(endpoint, method);
+    const waitSeconds = getPacingWaitSeconds(endpoint, method);
+    const windowData = requestCountWindows.get(pacingKey) || null;
+
+    return {
+        key: pacingKey,
+        minimumGapMs,
+        waitSeconds,
+        canStart: waitSeconds === 0,
+        requestCount: windowData?.count || 0,
+        requestWindowStartedAt: windowData?.startedAt || null
+    };
 }
 
 module.exports = {
@@ -38,5 +189,10 @@ module.exports = {
     setRequestCooldown,
     getRemainingCooldownSeconds,
     clearRequestCooldown,
-    clearAllRequestCooldowns
+    clearAllRequestCooldowns,
+    getActiveCooldowns,
+    getPacingWaitSeconds,
+    canStartSpotifyRequest,
+    recordSpotifyRequest,
+    getPacingStatus
 };

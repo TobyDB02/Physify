@@ -1,6 +1,4 @@
-
-
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const PlayerContext = createContext(null);
 
@@ -13,6 +11,9 @@ const demoTrack = {
   durationMs: 0,
   progressMs: 0
 };
+
+const PLAYER_SYNC_COOLDOWN_MS = 10000;
+const SONG_END_SYNC_BUFFER_MS = 2000;
 
 function mapSpotifyTrack(track, progressMs = 0) {
   if (!track) return demoTrack;
@@ -36,8 +37,19 @@ function PlayerProvider({ children }) {
   const [isSpotifyConnected, setIsSpotifyConnected] = useState(false);
   const [playerLoading, setPlayerLoading] = useState(false);
   const [playerError, setPlayerError] = useState("");
+  const syncInProgressRef = useRef(false);
+  const lastSyncAtRef = useRef(0);
+  const songEndSyncTimerRef = useRef(null);
 
-  const refreshSpotifyPlayer = useCallback(async () => {
+  const refreshSpotifyPlayer = useCallback(async ({ force = false } = {}) => {
+    const now = Date.now();
+
+    if (syncInProgressRef.current) return;
+
+    if (!force && now - lastSyncAtRef.current < PLAYER_SYNC_COOLDOWN_MS) return;
+
+    lastSyncAtRef.current = now;
+    syncInProgressRef.current = true;
     setPlayerLoading(true);
     setPlayerError("");
 
@@ -59,15 +71,14 @@ function PlayerProvider({ children }) {
         fetch("http://127.0.0.1:5050/api/spotify/devices")
       ]);
 
+      let playbackDevice = null;
+
       if (playbackResponse.ok) {
         const playbackData = await playbackResponse.json();
 
         setIsPlaying(Boolean(playbackData?.is_playing));
         setCurrentTrack(mapSpotifyTrack(playbackData?.item, playbackData?.progress_ms));
-
-        if (playbackData?.device) {
-          setActiveDevice(playbackData.device);
-        }
+        playbackDevice = playbackData?.device || null;
       }
 
       if (devicesResponse.ok) {
@@ -75,29 +86,56 @@ function PlayerProvider({ children }) {
         const devices = devicesData.devices || [];
         const fallbackDevice = devices.find((device) => device.is_active) || devices[0] || null;
 
-        setActiveDevice((previousDevice) => previousDevice || fallbackDevice);
+        setActiveDevice(playbackDevice || fallbackDevice);
+      } else {
+        setActiveDevice(playbackDevice);
       }
     } catch (err) {
       setPlayerError(err.message);
     } finally {
+      syncInProgressRef.current = false;
       setPlayerLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refreshSpotifyPlayer();
+    refreshSpotifyPlayer({ force: true });
+  }, [refreshSpotifyPlayer]);
 
-    const intervalId = window.setInterval(refreshSpotifyPlayer, 15000);
+  useEffect(() => {
+    if (songEndSyncTimerRef.current) {
+      window.clearTimeout(songEndSyncTimerRef.current);
+      songEndSyncTimerRef.current = null;
+    }
+
+    if (!isSpotifyConnected || !isPlaying) return;
+
+    const durationMs = Number(currentTrack?.durationMs) || 0;
+    const progressMs = Number(currentTrack?.progressMs) || 0;
+
+    if (durationMs <= 0 || progressMs < 0 || durationMs <= progressMs) return;
+
+    const nextSyncMs = Math.max(
+      durationMs - progressMs + SONG_END_SYNC_BUFFER_MS,
+      PLAYER_SYNC_COOLDOWN_MS
+    );
+
+    songEndSyncTimerRef.current = window.setTimeout(() => {
+      refreshSpotifyPlayer({ force: true });
+    }, nextSyncMs);
 
     return () => {
-      window.clearInterval(intervalId);
+      if (songEndSyncTimerRef.current) {
+        window.clearTimeout(songEndSyncTimerRef.current);
+        songEndSyncTimerRef.current = null;
+      }
     };
-  }, [refreshSpotifyPlayer]);
+  }, [currentTrack?.durationMs, currentTrack?.progressMs, isPlaying, isSpotifyConnected, refreshSpotifyPlayer]);
 
   useEffect(() => {
     function handleSpotifyMessage(event) {
       if (event.data?.type === "SPOTIFY_CONNECTED") {
-        refreshSpotifyPlayer();
+        refreshSpotifyPlayer({ force: true });
       }
     }
 
@@ -122,16 +160,17 @@ function PlayerProvider({ children }) {
   }
 
   function skipToNext() {
-    refreshSpotifyPlayer();
+    setIsPlaying(true);
+    window.setTimeout(() => refreshSpotifyPlayer({ force: true }), 750);
   }
 
   function skipToPrevious() {
-    refreshSpotifyPlayer();
+    setIsPlaying(true);
+    window.setTimeout(() => refreshSpotifyPlayer({ force: true }), 750);
   }
 
   function connectSpotify() {
     setIsSpotifyConnected(true);
-    refreshSpotifyPlayer();
   }
 
   function disconnectSpotify() {

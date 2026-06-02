@@ -13,7 +13,7 @@ function PlayerBar() {
     playerError,
     refreshSpotifyPlayer
   } = usePlayer();
-  const [isMinimised, setIsMinimised] = useState(false);
+  const [isMinimised, setIsMinimised] = useState(true);
   const [isCompactLayout, setIsCompactLayout] = useState(false);
 
   useEffect(() => {
@@ -23,14 +23,14 @@ function PlayerBar() {
       setIsCompactLayout(event.matches);
 
       if (!event.matches) {
-        setIsMinimised(false);
+        setIsMinimised(true);
       }
     }
 
     setIsCompactLayout(mediaQuery.matches);
 
     if (!mediaQuery.matches) {
-      setIsMinimised(false);
+      setIsMinimised(true);
     }
 
     mediaQuery.addEventListener("change", handleLayoutChange);
@@ -44,7 +44,9 @@ function PlayerBar() {
   const trackArtist = currentTrack?.artist || "Connect to Spotify to view current playback";
   const deviceName = activeDevice?.name || "No active Spotify device";
   const deviceType = activeDevice?.type ? ` · ${activeDevice.type}` : "";
+  const hasLocalTrack = Boolean(currentTrack?.title || currentTrack?.uri);
   const playbackStatus = isPlaying ? "Now playing" : "Paused";
+  const controlsDisabled = !hasLocalTrack;
 
   return (
     <footer className={isCompactLayout && isMinimised ? "player-bar minimised" : "player-bar"}>
@@ -62,18 +64,18 @@ function PlayerBar() {
       <div className="player-track-info">
         <h3>{trackTitle}</h3>
         <p>{trackArtist}</p>
-        {isSpotifyConnected && <span className="player-playback-status">{playbackStatus}</span>}
+        {hasLocalTrack && <span className="player-playback-status">{playbackStatus}</span>}
       </div>
 
-      <PlayerControls disabled={!isSpotifyConnected} />
+      <PlayerControls disabled={controlsDisabled} />
 
       <div className="player-device-info">
-        <p>{isSpotifyConnected ? "Connected Device" : "Device"}</p>
-        <strong>{deviceName}{deviceType}</strong>
+        <p>{isSpotifyConnected ? "Connected Device" : hasLocalTrack ? "Local Playback" : "Device"}</p>
+        <strong>{isSpotifyConnected ? `${deviceName}${deviceType}` : hasLocalTrack ? "Using OS media controls" : `${deviceName}${deviceType}`}</strong>
         <button
           className="player-refresh-button"
           type="button"
-          onClick={refreshSpotifyPlayer}
+          onClick={() => refreshSpotifyPlayer({ force: true })}
           disabled={playerLoading}
         >
           {playerLoading ? "Syncing..." : "Sync"}

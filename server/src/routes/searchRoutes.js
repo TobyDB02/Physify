@@ -14,7 +14,8 @@ function mapSpotifyAlbum(album) {
     totalTracks: album.total_tracks,
     coverImage: album.images?.[0]?.url || null,
     spotifyUrl: album.external_urls?.spotify || null,
-    uri: album.uri
+    uri: album.uri,
+    contextUri: album.uri || `spotify:album:${album.id}`
   };
 }
 
@@ -45,6 +46,27 @@ function mapSpotifyTrack(track) {
   };
 }
 
+function isLocalPacingError(message = "") {
+  return message.toLowerCase().includes("paced locally");
+}
+
+function isSpotifyRateLimitError(message = "") {
+  const safeMessage = message.toLowerCase();
+
+  return safeMessage.includes("rate limit") ||
+    safeMessage.includes("cooling down") ||
+    safeMessage.includes("429") ||
+    safeMessage.includes("retry-after");
+}
+
+function getRetrySecondsFromMessage(message = "") {
+  const retryMatch = message.match(/try again in\s+(\d+)\s+seconds?/i);
+
+  if (!retryMatch) return null;
+
+  return Number(retryMatch[1]) || null;
+}
+
 router.get("/", async (req, res) => {
   const query = String(req.query.q || "").trim();
   const type = String(req.query.type || "album,artist,track");
@@ -65,9 +87,12 @@ router.get("/", async (req, res) => {
       tracks: data.tracks?.items?.map(mapSpotifyTrack) || []
     });
   } catch (err) {
-    return res.status(500).json({
+    const statusCode = isLocalPacingError(err.message) || isSpotifyRateLimitError(err.message) ? 429 : 500;
+
+    return res.status(statusCode).json({
       error: "Failed to search Spotify",
-      details: err.message
+      details: err.message,
+      retryAfterSeconds: getRetrySecondsFromMessage(err.message)
     });
   }
 });

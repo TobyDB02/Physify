@@ -3,9 +3,26 @@ import { usePlayer } from "../../context/PlayerContext.jsx";
 import "../../styles/layout.css";
 
 function PlayerControls({ disabled = false }) {
-  const { isPlaying, togglePlayPause, skipToPrevious, skipToNext } = usePlayer();
+  const { activeDevice, isPlaying, setIsPlaying } = usePlayer();
   const [controlError, setControlError] = useState("");
   const [isControlLoading, setIsControlLoading] = useState(false);
+
+  async function sendSpotifyControlRequest(endpoint, fallbackErrorMessage) {
+    const response = await fetch(`http://127.0.0.1:5050/api/spotify/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        deviceId: activeDevice?.id || undefined
+      })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+      throw new Error(errorData?.details || errorData?.error || fallbackErrorMessage);
+    }
+  }
 
   async function handlePlayPause() {
     if (disabled || isControlLoading) return;
@@ -14,26 +31,10 @@ function PlayerControls({ disabled = false }) {
     setControlError("");
 
     try {
-      const endpoint = isPlaying
-        ? "http://127.0.0.1:5050/api/spotify/pause"
-        : "http://127.0.0.1:5050/api/spotify/play";
-
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({})
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.details || errorData?.error || "Spotify playback control failed");
-      }
-
-      togglePlayPause();
+      await sendSpotifyControlRequest(isPlaying ? "pause" : "play", "Spotify playback control failed");
+      setIsPlaying(!isPlaying);
     } catch (err) {
-      setControlError(err.message);
+      setControlError(err.message || "Spotify playback control failed");
     } finally {
       setIsControlLoading(false);
     }
@@ -46,22 +47,10 @@ function PlayerControls({ disabled = false }) {
     setControlError("");
 
     try {
-      const response = await fetch("http://127.0.0.1:5050/api/spotify/previous", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({})
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.details || errorData?.error || "Failed to skip to previous Spotify track");
-      }
-
-      skipToPrevious();
+      await sendSpotifyControlRequest("previous", "Failed to skip to previous Spotify track");
+      setIsPlaying(true);
     } catch (err) {
-      setControlError(err.message);
+      setControlError(err.message || "Failed to skip to previous Spotify track");
     } finally {
       setIsControlLoading(false);
     }
@@ -74,22 +63,10 @@ function PlayerControls({ disabled = false }) {
     setControlError("");
 
     try {
-      const response = await fetch("http://127.0.0.1:5050/api/spotify/next", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({})
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.details || errorData?.error || "Failed to skip to next Spotify track");
-      }
-
-      skipToNext();
+      await sendSpotifyControlRequest("next", "Failed to skip to next Spotify track");
+      setIsPlaying(true);
     } catch (err) {
-      setControlError(err.message);
+      setControlError(err.message || "Failed to skip to next Spotify track");
     } finally {
       setIsControlLoading(false);
     }

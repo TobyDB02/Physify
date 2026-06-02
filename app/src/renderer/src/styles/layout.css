@@ -265,6 +265,13 @@ select {
   font-size: 0.9rem;
 }
 
+.player-playback-status {
+  display: inline-block;
+  margin-top: 4px;
+  color: #aaa;
+  font-size: 0.78rem;
+}
+
 .player-controls {
   display: flex;
   align-items: center;
@@ -299,6 +306,62 @@ select {
 
 .player-control-button:hover {
   filter: brightness(1.15);
+}
+
+.player-control-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  filter: none;
+}
+
+.player-device-info {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 4px;
+  text-align: right;
+}
+
+.player-device-info p,
+.player-device-info strong {
+  margin: 0;
+}
+
+.player-device-info p {
+  color: #aaa;
+  font-size: 0.82rem;
+}
+
+.player-device-info strong {
+  font-size: 0.9rem;
+}
+
+.player-refresh-button {
+  margin-top: 6px;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: #fff;
+  background: #242424;
+  cursor: pointer;
+}
+
+.player-refresh-button:hover:not(:disabled) {
+  background: #333;
+}
+
+.player-refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.player-error-message,
+.player-control-error {
+  display: block;
+  margin-top: 4px;
+  color: #ff8a8a;
+  font-size: 0.78rem;
 }
 
 @media (max-width: 800px) {
@@ -354,6 +417,11 @@ select {
 
   .player-track-info {
     align-items: center;
+  }
+
+  .player-device-info {
+    align-items: center;
+    text-align: center;
   }
 
   .player-bar > :last-child {

@@ -83,8 +83,101 @@
     border-radius: 12px;
 }
 
+.track-row-button {
+    width: 100%;
+    color: inherit;
+    text-align: left;
+    border: 1px solid #292929;
+    cursor: pointer;
+    font: inherit;
+}
+
+.track-row-button:hover:not(:disabled),
+.track-row-button:focus-visible:not(:disabled) {
+    background: #242424;
+    outline: none;
+}
+
+.track-row-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
 .track-row span {
     color: #aaa;
+}
+
+.album-cover-placeholder img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 18px;
+}
+
+.album-device-picker {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.album-device-picker label {
+    color: #aaa;
+    font-size: 0.95rem;
+}
+
+.album-device-picker select {
+    min-width: 220px;
+    padding: 10px 12px;
+    color: #fff;
+    background: #181818;
+    border: 1px solid #333;
+    border-radius: 999px;
+}
+
+.album-playback-error {
+    margin: 12px 0 0;
+    color: #ff8a8a;
+    font-size: 0.95rem;
+}
+
+.album-retry-message {
+    margin: 12px 0 0;
+    color: #f5ad1c;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.primary-button,
+.secondary-button {
+    border: 0;
+    border-radius: 999px;
+    padding: 10px 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.primary-button {
+    background: #1db954;
+    color: #050505;
+}
+
+.secondary-button {
+    background: #242424;
+    color: #fff;
+}
+
+.primary-button:hover,
+.secondary-button:hover {
+    filter: brightness(1.12);
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+    filter: none;
 }
 
 @media (max-width: 900px) {
@@ -95,4 +188,13 @@
     .album-stats-grid {
         grid-template-columns: repeat(2, 1fr);
     }
+}
+
+.album-page-header {
+    position: relative;
+}
+
+.album-back-button {
+    align-self: flex-start;
+    margin-bottom: 16px;
 }

@@ -1,16 +1,21 @@
 const {
     getCachedValue,
+    getStaleCachedValue,
     setCachedValue
 } = require("./spotifyCacheService");
 const {
     isRequestCoolingDown,
     setRequestCooldown,
-    getRemainingCooldownSeconds
+    getRemainingCooldownSeconds,
+    getPacingWaitSeconds,
+    canStartSpotifyRequest,
+    recordSpotifyRequest
 } = require("./spotifyRateLimitService");
 const { getValidAccessToken } = require("./tokenService");
 
 
 const SPOTIFY_API_BASE_URL = "https://api.spotify.com/v1";
+const MAX_LOCAL_PACING_AUTO_WAIT_SECONDS = 30;
 
 
 function wait(ms) {
@@ -22,6 +27,18 @@ function getCacheKey(endpoint, options = {}) {
     return `${method}:${endpoint}`;
 }
 
+function shouldCacheSpotifyRequest(endpoint, method) {
+    if (method !== "GET") return false;
+
+    const uncachedEndpoints = [
+        "/me/player",
+        "/me/player/currently-playing",
+        "/me/player/devices"
+    ];
+
+    return !uncachedEndpoints.some((uncachedEndpoint) => endpoint.startsWith(uncachedEndpoint));
+}
+
 
 
 async function spotifyRequest(endpoint, options = {}, attempt = 0) {
@@ -29,7 +46,9 @@ async function spotifyRequest(endpoint, options = {}, attempt = 0) {
     const cacheKey = getCacheKey(endpoint, options);
     const cooldownKey = cacheKey;
 
-    if (method === "GET") {
+    const canUseCache = shouldCacheSpotifyRequest(endpoint, method);
+
+    if (canUseCache) {
         const cachedResponse = getCachedValue(cacheKey);
 
         if (cachedResponse) {
@@ -38,10 +57,40 @@ async function spotifyRequest(endpoint, options = {}, attempt = 0) {
     }
 
     if (isRequestCoolingDown(cooldownKey)) {
+        if (canUseCache) {
+            const staleCachedResponse = getStaleCachedValue(cacheKey);
+
+            if (staleCachedResponse) {
+                return staleCachedResponse;
+            }
+        }
+
         throw new Error(
             `Spotify request is cooling down. Try again in ${getRemainingCooldownSeconds(cooldownKey)} seconds.`
         );
     }
+
+    if (!canStartSpotifyRequest(endpoint, method)) {
+        const pacingWaitSeconds = getPacingWaitSeconds(endpoint, method);
+
+        if (canUseCache) {
+            const staleCachedResponse = getStaleCachedValue(cacheKey);
+
+            if (staleCachedResponse) {
+                return staleCachedResponse;
+            }
+        }
+
+        if (pacingWaitSeconds > 0 && pacingWaitSeconds <= MAX_LOCAL_PACING_AUTO_WAIT_SECONDS) {
+            await wait(pacingWaitSeconds * 1000);
+        } else {
+            throw new Error(
+                `Spotify request is being paced locally to avoid rate limits. Try again in ${pacingWaitSeconds} seconds.`
+            );
+        }
+    }
+
+    recordSpotifyRequest(endpoint, method);
 
     const accessToken = await getValidAccessToken();
 
@@ -71,6 +120,14 @@ async function spotifyRequest(endpoint, options = {}, attempt = 0) {
 
         setRequestCooldown(cooldownKey, retryAfterSeconds * 1000);
 
+        if (canUseCache) {
+            const staleCachedResponse = getStaleCachedValue(cacheKey);
+
+            if (staleCachedResponse) {
+                return staleCachedResponse;
+            }
+        }
+
         if (attempt < 2 && retryAfterSeconds <= 10) {
             await wait(retryAfterSeconds * 1000);
             return spotifyRequest(endpoint, options, attempt + 1);
@@ -88,7 +145,7 @@ async function spotifyRequest(endpoint, options = {}, attempt = 0) {
         );
     }
 
-    if (method === "GET") {
+    if (canUseCache) {
         setCachedValue(cacheKey, data);
     }
 

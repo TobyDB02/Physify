@@ -86,6 +86,7 @@ function LibraryProvider({ children }) {
   const hasLoadedLibrary = useRef(false);
 
   async function loadSavedAlbums({ fetchAll = false, limit = 20 } = {}) {
+    if (libraryLoading) return;
     setLibraryLoading(true);
     setLibraryError("");
 
@@ -106,7 +107,7 @@ function LibraryProvider({ children }) {
       setAlbums(data.albums || []);
     } catch (err) {
       setLibraryError(err.message);
-      setAlbums(demoAlbums);
+      setAlbums((previousAlbums) => previousAlbums.length > 0 ? previousAlbums : demoAlbums);
     } finally {
       setLibraryLoading(false);
     }
@@ -133,10 +134,10 @@ function LibraryProvider({ children }) {
     const searchedAlbums = albums.filter((album) => {
       if (!normalisedQuery) return true;
 
-      const matchesAlbum = album.title.toLowerCase().includes(normalisedQuery);
-      const matchesArtist = album.artistName.toLowerCase().includes(normalisedQuery);
+      const matchesAlbum = (album.title || "").toLowerCase().includes(normalisedQuery);
+      const matchesArtist = (album.artistName || "").toLowerCase().includes(normalisedQuery);
       const matchesSong = (album.songs || []).some((song) =>
-        song.title.toLowerCase().includes(normalisedQuery)
+        (song.title || "").toLowerCase().includes(normalisedQuery)
       );
 
       return matchesAlbum || matchesArtist || matchesSong;
@@ -144,14 +145,14 @@ function LibraryProvider({ children }) {
 
     return [...searchedAlbums].sort((firstAlbum, secondAlbum) => {
       if (sortOption === "artist-name") {
-        return firstAlbum.artistName.localeCompare(secondAlbum.artistName);
+        return (firstAlbum.artistName || "").localeCompare(secondAlbum.artistName || "");
       }
 
       if (sortOption === "genre") {
-        return firstAlbum.genre.localeCompare(secondAlbum.genre);
+        return (firstAlbum.genre || "").localeCompare(secondAlbum.genre || "");
       }
 
-      return firstAlbum.title.localeCompare(secondAlbum.title);
+      return (firstAlbum.title || "").localeCompare(secondAlbum.title || "");
     });
   }, [albums, searchQuery, sortOption]);
 
