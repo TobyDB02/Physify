@@ -8,6 +8,7 @@ import Following from "./pages/Following";
 import Stats from "./pages/Stats";
 import Progression from "./pages/Progression";
 import SimplifiedView from "./pages/SimplifiedView";
+import Album from "./pages/Album";
 
 function App() {
     return (
@@ -21,6 +22,7 @@ function App() {
                     <Route path="/stats" element={<Stats />} />
                     <Route path="/progression" element={<Progression />} />
                     <Route path="/simplified" element={<SimplifiedView />} />
+                    <Route path="/albums/:albumId" element={<Album />} />
                 </Routes>
             </AppLayout>
         </HashRouter>

@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import "../../styles/library.css";
 
 function AlbumCard({
@@ -6,18 +7,31 @@ function AlbumCard({
   showArtistName = true,
   onSelect
 }) {
+  const navigate = useNavigate();
+
   if (!album) return null;
 
   function handleSelect() {
     if (onSelect) {
       onSelect(album);
+      return;
     }
+
+    navigate(`/albums/${album.id}`);
   }
 
   return (
     <article
       className={album.listened ? "album-card" : "album-card unlistened"}
       onClick={handleSelect}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          handleSelect();
+        }
+      }}
     >
       <button className="album-card-button" type="button">
         <div className="album-card-cover">

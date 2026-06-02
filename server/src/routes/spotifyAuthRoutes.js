@@ -1,12 +1,10 @@
 const crypto = require("crypto");
 const express = require("express");
 const router = express.Router();
+const { saveTokens, getValidAccessToken, clearTokens } = require("../services/tokenService");
 
 let storedState = null;
 let storedCodeVerifier = null;
-let accessToken = null;
-let refreshToken = null;
-let tokenExpiresAt = null;
 
 function generateRandomString(length) {
   return crypto.randomBytes(length).toString("hex").slice(0, length);
@@ -106,9 +104,7 @@ router.get("/callback", async (req, res) => {
         details: tokenData
       });
     }
-    accessToken = tokenData.access_token;
-    refreshToken = tokenData.refresh_token;
-    tokenExpiresAt = Date.now() + tokenData.expires_in * 1000;
+    saveTokens(tokenData);
     return res.send(`
       <!doctype html>
       <html lang="en">
@@ -143,13 +139,9 @@ router.get("/callback", async (req, res) => {
 });
 
 router.get("/me", async (req, res) => {
-  if (!accessToken) {
-    return res.status(401).json({
-      error: "Spotify is not connected yet"
-    });
-  }
-
   try {
+    const accessToken = await getValidAccessToken();
+
     const spotifyResponse = await fetch("https://api.spotify.com/v1/me", {
       headers: {
         Authorization: `Bearer ${accessToken}`
@@ -172,6 +164,14 @@ router.get("/me", async (req, res) => {
       details: err.message
     });
   }
+});
+
+router.post("/disconnect", (req, res) => {
+  clearTokens();
+
+  return res.json({
+    message: "Spotify disconnected successfully"
+  });
 });
 
 module.exports = router;

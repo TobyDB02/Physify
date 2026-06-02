@@ -1,11 +1,41 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import AlbumHeatmap from "../components/Stats/AlbumHeatmap";
-import { useLibrary } from "../context/LibraryContext.jsx";
-import "../styles/album.css";
+import "../styles/library.css";
 
 function Album() {
-  const { albums } = useLibrary();
-  const selectedAlbum = albums[0] || null;
+  const { albumId } = useParams();
+  const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const [albumLoading, setAlbumLoading] = useState(false);
+  const [albumError, setAlbumError] = useState("");
+
+  useEffect(() => {
+    async function loadAlbum() {
+      if (!albumId) return;
+
+      setAlbumLoading(true);
+      setAlbumError("");
+
+      try {
+        const response = await fetch(`http://127.0.0.1:5050/api/albums/${albumId}`);
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          throw new Error(errorData?.details || errorData?.error || "Failed to load album");
+        }
+
+        const data = await response.json();
+        setSelectedAlbum(data);
+      } catch (err) {
+        setAlbumError(err.message);
+        setSelectedAlbum(null);
+      } finally {
+        setAlbumLoading(false);
+      }
+    }
+
+    loadAlbum();
+  }, [albumId]);
 
   const albumStats = useMemo(() => {
     if (!selectedAlbum) {
@@ -36,6 +66,30 @@ function Album() {
       expEarned
     };
   }, [selectedAlbum]);
+
+  if (albumLoading) {
+    return (
+      <main className="page album-page">
+        <section className="page-header">
+          <p className="eyebrow-text">Album details</p>
+          <h1>Loading album...</h1>
+          <p>Fetching album details and track list from Spotify.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (albumError) {
+    return (
+      <main className="page album-page">
+        <section className="page-header">
+          <p className="eyebrow-text">Album details</p>
+          <h1>Album could not be loaded</h1>
+          <p>{albumError}</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="page album-page">
@@ -107,7 +161,7 @@ function Album() {
           {selectedAlbum?.songs?.length ? (
             selectedAlbum.songs.map((song, index) => (
               <div className="track-row" key={song.id || song.title}>
-                <span>{index + 1}</span>
+                <span>{song.trackNumber || index + 1}</span>
                 <strong>{song.title}</strong>
                 <span>{song.playCount || 0} plays</span>
               </div>

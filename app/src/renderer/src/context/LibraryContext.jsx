@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const LibraryContext = createContext(null);
 
@@ -72,7 +72,7 @@ const demoArtists = [
 ];
 
 function LibraryProvider({ children }) {
-  const [albums, setAlbums] = useState(demoAlbums);
+  const [albums, setAlbums] = useState([]);
   const [playlists, setPlaylists] = useState(demoPlaylists);
   const [artists, setArtists] = useState(demoArtists);
   const [searchQuery, setSearchQuery] = useState("");
@@ -81,6 +81,34 @@ function LibraryProvider({ children }) {
   const [albumsPerRow, setAlbumsPerRow] = useState(4);
   const [showAlbumNames, setShowAlbumNames] = useState(true);
   const [showArtistNames, setShowArtistNames] = useState(true);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+
+  async function loadSavedAlbums() {
+    setLibraryLoading(true);
+    setLibraryError("");
+
+    try {
+      const response = await fetch("http://127.0.0.1:5050/api/albums/saved?all=true&limit=50");
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.details || errorData?.error || "Failed to load saved albums");
+      }
+
+      const data = await response.json();
+      setAlbums(data.albums || []);
+    } catch (err) {
+      setLibraryError(err.message);
+      setAlbums(demoAlbums);
+    } finally {
+      setLibraryLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadSavedAlbums();
+  }, []);
 
   const filteredAlbums = useMemo(() => {
     const normalisedQuery = searchQuery.trim().toLowerCase();
@@ -165,6 +193,9 @@ function LibraryProvider({ children }) {
       albumsPerRow,
       showAlbumNames,
       showArtistNames,
+      libraryLoading,
+      libraryError,
+      loadSavedAlbums,
       setAlbums,
       setPlaylists,
       setArtists,
@@ -189,7 +220,9 @@ function LibraryProvider({ children }) {
       viewMode,
       albumsPerRow,
       showAlbumNames,
-      showArtistNames
+      showArtistNames,
+      libraryLoading,
+      libraryError
     ]
   );
 

@@ -3,6 +3,7 @@ const cors = require("cors");
 require("dotenv").config();
 
 const spotifyAuthRoutes = require("./routes/spotifyAuthRoutes");
+const albumRoutes = require("./routes/albumRoutes");
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/spotify", spotifyAuthRoutes);
+app.use("/api/albums", albumRoutes);
 
 const PORT = process.env.PORT || 5050;
 
