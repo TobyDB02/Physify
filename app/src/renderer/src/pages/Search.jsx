@@ -39,11 +39,11 @@ function Search() {
       return;
     }
 
+    setSearchLoading(true);
+    setSearchError("");
+
     const controller = new AbortController();
     const debounceId = window.setTimeout(async () => {
-      setSearchLoading(true);
-      setSearchError("");
-
       try {
         const searchParams = new URLSearchParams({
           q: trimmedQuery,
@@ -172,6 +172,7 @@ function Search() {
         artists={searchResults.artists}
         songs={searchResults.songs}
         query={query}
+        isLoading={searchLoading}
         onAlbumSelect={handleAlbumSelect}
         onSongSelect={handleSongSelect}
       />

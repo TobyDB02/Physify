@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import AlbumHeatmap from "../components/Stats/AlbumHeatmap";
 import { usePlayer } from "../context/PlayerContext.jsx";
+import { useQueue } from "../context/QueueContext.jsx";
+import { useProgression } from "../context/ProgressionContext.jsx";
 import "../styles/albums.css";
 
 function Album() {
@@ -10,6 +12,8 @@ function Album() {
   const location = useLocation();
   const albumFromNavigation = location.state?.album || null;
   const { playTrack, setIsPlaying } = usePlayer();
+  const { startQueue } = useQueue();
+  const { songProgress } = useProgression();
   const [selectedAlbum, setSelectedAlbum] = useState(() => {
     if (!albumFromNavigation) return null;
 
@@ -28,13 +32,13 @@ function Album() {
       if (!albumId) return;
 
       setAlbumLoading(!albumFromNavigation);
-      setAlbumRetryMessage("Checking album data...");
+      setAlbumRetryMessage("Loading tracks...");
       setAlbumError("");
       setPlaybackError("");
 
       if (albumFromNavigation) {
         setSelectedAlbum((currentAlbum) => currentAlbum || createAlbumFromSearchResult(albumFromNavigation));
-        setAlbumRetryMessage("Showing cached search data while checking for the track list...");
+        setAlbumRetryMessage("Loading tracks...");
       }
 
       try {
@@ -47,6 +51,10 @@ function Album() {
           setSelectedAlbum(createFallbackSpotifyAlbum(albumId));
           setAlbumError("");
           setPlaybackError("Spotify album details are rate-limited, so a playback-only album test view is being shown.");
+        } else if (albumFromNavigation) {
+          setSelectedAlbum((currentAlbum) => currentAlbum || createAlbumFromSearchResult(albumFromNavigation));
+          setAlbumError("");
+          setPlaybackError("No tracks loaded. Please refresh.");
         } else {
           setAlbumError(err.message);
           setSelectedAlbum(null);
@@ -105,7 +113,7 @@ function Album() {
 
   async function fetchAlbumWithRetries(id, maxAttempts = 3) {
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      setAlbumRetryMessage(`Checking album data... attempt ${attempt} of ${maxAttempts}`);
+      setAlbumRetryMessage("Loading tracks...");
 
       try {
         const response = await fetch(`http://127.0.0.1:5050/api/albums/${id}`);
@@ -131,7 +139,7 @@ function Album() {
 
         if (isLocalPacing) {
           const retrySeconds = getRetrySecondsFromMessage(err.message);
-          setAlbumRetryMessage(`Album data is being paced by Physify. Stay on this page for ${retrySeconds} seconds and it will check again.`);
+          setAlbumRetryMessage(`Loading tracks... Physify is waiting ${retrySeconds} seconds before checking again.`);
           await waitForRetry(retrySeconds * 1000);
           continue;
         }
@@ -140,7 +148,7 @@ function Album() {
           throw err;
         }
 
-        setAlbumRetryMessage(`No album data yet. Retrying in 1.5 seconds... attempt ${attempt + 1} of ${maxAttempts}`);
+        setAlbumRetryMessage("Loading tracks...");
         await waitForRetry(1500);
       }
     }
@@ -226,14 +234,19 @@ function Album() {
   }, [selectedAlbum]);
 
   async function handlePlayAlbum() {
-    const firstTrack = selectedAlbum?.songs?.[0];
+    const albumTracks = selectedAlbum?.songs || [];
     const contextUri = selectedAlbum?.contextUri || (selectedAlbum?.id ? `spotify:album:${selectedAlbum.id}` : null);
 
     setPlaybackError("");
     setIsPlaying(false);
 
-    if (!firstTrack?.uri && !contextUri) {
-      setPlaybackError("This album does not have a playable track or Spotify album context.");
+    if (albumTracks.length > 0) {
+      await startQueue(albumTracks, selectedAlbum, 0);
+      return;
+    }
+
+    if (!contextUri) {
+      setPlaybackError("This album does not have a playable track list or Spotify album context.");
       return;
     }
 
@@ -244,8 +257,7 @@ function Album() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          uri: firstTrack?.uri || undefined,
-          contextUri: firstTrack?.uri ? undefined : contextUri,
+          contextUri,
           deviceId: selectedDeviceId || undefined
         })
       });
@@ -255,29 +267,16 @@ function Album() {
         throw new Error(errorData?.details || errorData?.error || "Failed to start playback");
       }
 
-      if (firstTrack?.uri) {
-        playTrack({
-          id: firstTrack.id,
-          title: firstTrack.title || "Unknown Track",
-          artist: selectedAlbum?.artistName || "Unknown Artist",
-          album: selectedAlbum?.title || "Unknown Album",
-          albumCover: selectedAlbum?.coverImage || null,
-          durationMs: firstTrack.durationMs || (firstTrack.durationSeconds ? firstTrack.durationSeconds * 1000 : 0),
-          progressMs: 0,
-          uri: firstTrack.uri
-        });
-      } else {
-        playTrack({
-          id: selectedAlbum?.id || "spotify-album-context",
-          title: selectedAlbum?.title || "Spotify Album",
-          artist: selectedAlbum?.artistName || "Unknown Artist",
-          album: selectedAlbum?.title || "Spotify Album",
-          albumCover: selectedAlbum?.coverImage || null,
-          durationMs: 0,
-          progressMs: 0,
-          uri: contextUri
-        });
-      }
+      playTrack({
+        id: selectedAlbum?.id || "spotify-album-context",
+        title: selectedAlbum?.title || "Spotify Album",
+        artist: selectedAlbum?.artistName || "Unknown Artist",
+        album: selectedAlbum?.title || "Spotify Album",
+        albumCover: selectedAlbum?.coverImage || null,
+        durationMs: 0,
+        progressMs: 0,
+        uri: contextUri
+      });
     } catch (err) {
       setPlaybackError(err.message);
     }
@@ -293,35 +292,27 @@ function Album() {
     }
 
     try {
-      const response = await fetch("http://127.0.0.1:5050/api/spotify/play", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          uri: song.uri,
-          deviceId: selectedDeviceId || undefined
-        })
+      const albumTracks = selectedAlbum?.songs || [];
+      const selectedSongIndex = albumTracks.findIndex((albumSong) => {
+        return (albumSong.id && albumSong.id === song.id) || (albumSong.uri && albumSong.uri === song.uri);
       });
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.details || errorData?.error || "Failed to play Spotify track");
-      }
-
-      playTrack({
-        id: song.id,
-        title: song.title || "Unknown Track",
-        artist: selectedAlbum?.artistName || "Unknown Artist",
-        album: selectedAlbum?.title || "Unknown Album",
-        albumCover: selectedAlbum?.coverImage || null,
-        durationMs: song.durationMs || (song.durationSeconds ? song.durationSeconds * 1000 : 0),
-        progressMs: 0,
-        uri: song.uri
-      });
+      await startQueue(
+        albumTracks.length ? albumTracks : [song],
+        selectedAlbum,
+        selectedSongIndex >= 0 ? selectedSongIndex : 0
+      );
     } catch (err) {
       setPlaybackError(err.message);
     }
+  }
+
+  function getSongPlayCount(song) {
+    const songId = song.id || song.uri;
+
+    if (!songId) return song.playCount || 0;
+
+    return songProgress[songId]?.playCount || song.playCount || 0;
   }
 
   if (albumLoading) {
@@ -464,13 +455,19 @@ function Album() {
               >
                 <span>{song.trackNumber || index + 1}</span>
                 <strong>{song.title}</strong>
-                <span>{song.playCount || 0} plays</span>
+                <span>{getSongPlayCount(song)} plays</span>
               </button>
             ))
+          ) : albumRetryMessage ? (
+            <div className="track-row">
+              <span>-</span>
+              <strong>Loading Tracks</strong>
+              <span>Please wait</span>
+            </div>
           ) : (
             <div className="track-row">
               <span>-</span>
-              <strong>No tracks available</strong>
+              <strong>No Tracks Loaded. Please Refresh</strong>
               <span>0 plays</span>
             </div>
           )}

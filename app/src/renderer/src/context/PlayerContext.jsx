@@ -181,6 +181,12 @@ function PlayerProvider({ children }) {
     setPlayerError("");
   }
 
+  function clearCurrentPlayback() {
+    setCurrentTrack(demoTrack);
+    setIsPlaying(false);
+    setPlayerError("");
+  }
+
   const value = useMemo(
     () => ({
       currentTrack,
@@ -200,7 +206,8 @@ function PlayerProvider({ children }) {
       skipToNext,
       skipToPrevious,
       connectSpotify,
-      disconnectSpotify
+      disconnectSpotify,
+      clearCurrentPlayback
     }),
     [
       currentTrack,

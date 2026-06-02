@@ -31,34 +31,49 @@ function StatsProvider({ children }) {
     playlistName = null,
     listenedSeconds = 0
   }) {
-    const listenedMinutes = Math.floor(listenedSeconds / 60);
+    if (!songId) return;
+
+    const safeAlbumId = albumId || albumName || "unknown-album";
+    const safeArtistId = artistId || artistName || "unknown-artist";
+    const safeSongName = songName || "Unknown Track";
+    const safeAlbumName = albumName || "Unknown Album";
+    const safeArtistName = artistName || "Unknown Artist";
+
+    const safeListenedSeconds = Number(listenedSeconds) || 0;
+    const listenedMinutes = Math.max(1, Math.ceil(safeListenedSeconds / 60));
 
     setSongStats((previousStats) => ({
       ...previousStats,
       [songId]: {
         id: songId,
-        name: songName,
+        name: safeSongName,
+        albumId: safeAlbumId,
+        albumName: safeAlbumName,
+        artistId: safeArtistId,
+        artistName: safeArtistName,
         playCount: (previousStats[songId]?.playCount || 0) + 1,
-        totalSeconds: (previousStats[songId]?.totalSeconds || 0) + listenedSeconds
+        totalSeconds: (previousStats[songId]?.totalSeconds || 0) + safeListenedSeconds
       }
     }));
 
     setAlbumStats((previousStats) => ({
       ...previousStats,
-      [albumId]: {
-        id: albumId,
-        name: albumName,
-        playCount: (previousStats[albumId]?.playCount || 0) + 1,
-        totalSeconds: (previousStats[albumId]?.totalSeconds || 0) + listenedSeconds
+      [safeAlbumId]: {
+        id: safeAlbumId,
+        name: safeAlbumName,
+        artistId: safeArtistId,
+        artistName: safeArtistName,
+        playCount: (previousStats[safeAlbumId]?.playCount || 0) + 1,
+        totalSeconds: (previousStats[safeAlbumId]?.totalSeconds || 0) + safeListenedSeconds
       }
     }));
 
     setArtistStats((previousStats) => ({
       ...previousStats,
-      [artistId]: {
-        id: artistId,
-        name: artistName,
-        totalSeconds: (previousStats[artistId]?.totalSeconds || 0) + listenedSeconds
+      [safeArtistId]: {
+        id: safeArtistId,
+        name: safeArtistName,
+        totalSeconds: (previousStats[safeArtistId]?.totalSeconds || 0) + safeListenedSeconds
       }
     }));
 
@@ -68,7 +83,7 @@ function StatsProvider({ children }) {
         [playlistId]: {
           id: playlistId,
           name: playlistName,
-          totalSeconds: (previousStats[playlistId]?.totalSeconds || 0) + listenedSeconds
+          totalSeconds: (previousStats[playlistId]?.totalSeconds || 0) + safeListenedSeconds
         }
       }));
     }
@@ -77,6 +92,20 @@ function StatsProvider({ children }) {
       ...previousStats,
       totalMinutesListened: previousStats.totalMinutesListened + listenedMinutes
     }));
+  }
+
+  function recordCompletedTrack(track) {
+    if (!track) return;
+
+    recordListen({
+      songId: track.id || track.uri,
+      songName: track.title || track.name,
+      albumId: track.albumId,
+      albumName: track.album || track.albumName,
+      artistId: track.artistId,
+      artistName: track.artist || track.artistName,
+      listenedSeconds: Number(track.durationSeconds) || Math.round((Number(track.durationMs) || 0) / 1000) || 60
+    });
   }
 
   function resetStats() {
@@ -117,6 +146,7 @@ function StatsProvider({ children }) {
       artistStats,
       playlistStats,
       recordListen,
+      recordCompletedTrack,
       resetStats
     }),
     [calculatedStats, songStats, albumStats, artistStats, playlistStats]

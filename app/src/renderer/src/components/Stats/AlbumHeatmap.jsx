@@ -1,6 +1,21 @@
+import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/library.css";
 
+function getSongId(song) {
+  return song.id || song.uri || song.title;
+}
+
+function getSongPlayCount(song, songProgress) {
+  const songId = getSongId(song);
+
+  if (!songId) return song.playCount || 0;
+
+  return songProgress[songId]?.playCount || song.playCount || 0;
+}
+
 function AlbumHeatmap({ album }) {
+  const { songProgress } = useProgression();
+
   if (!album) {
     return (
       <section className="album-heatmap-empty">
@@ -9,7 +24,10 @@ function AlbumHeatmap({ album }) {
     );
   }
 
-  const songs = album.songs || [];
+  const songs = (album.songs || []).map((song) => ({
+    ...song,
+    playCount: getSongPlayCount(song, songProgress)
+  }));
   const highestPlayCount = Math.max(...songs.map((song) => song.playCount || 0), 1);
 
   function getHeatLevel(playCount = 0) {
@@ -46,7 +64,7 @@ function AlbumHeatmap({ album }) {
             const heatLevel = getHeatLevel(song.playCount);
 
             return (
-              <article className={`album-heatmap-cell heat-${heatLevel}`} key={song.id || song.title}>
+              <article className={`album-heatmap-cell heat-${heatLevel}`} key={getSongId(song)}>
                 <span className="album-heatmap-track-number">{index + 1}</span>
                 <div>
                   <h3>{song.title}</h3>

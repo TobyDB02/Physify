@@ -1,5 +1,3 @@
-
-
 import { createContext, useContext, useMemo, useState } from "react";
 
 const ProgressionContext = createContext(null);
@@ -70,6 +68,14 @@ function ProgressionProvider({ children }) {
     artistName,
     durationSeconds = 0
   }) {
+    if (!songId) return 0;
+
+    const safeAlbumId = albumId || albumName || "unknown-album";
+    const safeArtistId = artistId || artistName || "unknown-artist";
+    const safeSongName = songName || "Unknown Track";
+    const safeAlbumName = albumName || "Unknown Album";
+    const safeArtistName = artistName || "Unknown Artist";
+
     const baseExp = calculateSongExp(durationSeconds);
     const hasListenedBefore = Boolean(songProgress[songId]);
     const finalExp = hasListenedBefore ? baseExp : baseExp * 2;
@@ -80,11 +86,11 @@ function ProgressionProvider({ children }) {
       ...previousProgress,
       [songId]: {
         id: songId,
-        name: songName,
-        artistId,
-        artistName,
-        albumId,
-        albumName,
+        name: safeSongName,
+        artistId: safeArtistId,
+        artistName: safeArtistName,
+        albumId: safeAlbumId,
+        albumName: safeAlbumName,
         playCount: (previousProgress[songId]?.playCount || 0) + 1,
         expEarned: (previousProgress[songId]?.expEarned || 0) + finalExp,
         firstListenedAt: previousProgress[songId]?.firstListenedAt || new Date().toISOString(),
@@ -94,26 +100,26 @@ function ProgressionProvider({ children }) {
 
     setAlbumProgress((previousProgress) => ({
       ...previousProgress,
-      [albumId]: {
-        id: albumId,
-        name: albumName,
-        artistId,
-        artistName,
-        playCount: (previousProgress[albumId]?.playCount || 0) + 1,
-        expEarned: (previousProgress[albumId]?.expEarned || 0) + finalExp
+      [safeAlbumId]: {
+        id: safeAlbumId,
+        name: safeAlbumName,
+        artistId: safeArtistId,
+        artistName: safeArtistName,
+        playCount: (previousProgress[safeAlbumId]?.playCount || 0) + 1,
+        expEarned: (previousProgress[safeAlbumId]?.expEarned || 0) + finalExp
       }
     }));
 
     setArtistProgress((previousProgress) => ({
       ...previousProgress,
-      [artistId]: {
-        id: artistId,
-        name: artistName,
+      [safeArtistId]: {
+        id: safeArtistId,
+        name: safeArtistName,
         songsListened: {
-          ...(previousProgress[artistId]?.songsListened || {}),
+          ...(previousProgress[safeArtistId]?.songsListened || {}),
           [songId]: true
         },
-        expEarned: (previousProgress[artistId]?.expEarned || 0) + finalExp
+        expEarned: (previousProgress[safeArtistId]?.expEarned || 0) + finalExp
       }
     }));
 
@@ -126,6 +132,20 @@ function ProgressionProvider({ children }) {
     }
 
     return finalExp;
+  }
+
+  function recordCompletedTrack(track) {
+    if (!track) return 0;
+
+    return recordSongProgress({
+      songId: track.id || track.uri,
+      songName: track.title || track.name,
+      albumId: track.albumId,
+      albumName: track.album || track.albumName,
+      artistId: track.artistId,
+      artistName: track.artist || track.artistName,
+      durationSeconds: track.durationSeconds || Math.round((track.durationMs || 0) / 1000)
+    });
   }
 
   function resetProgression() {
@@ -155,6 +175,7 @@ function ProgressionProvider({ children }) {
       addExp,
       calculateSongExp,
       recordSongProgress,
+      recordCompletedTrack,
       unlockMilestone,
       resetProgression
     }),

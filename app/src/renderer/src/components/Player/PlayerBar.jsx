@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import PlayerControls from "./PlayerControls";
+import QueueOverlay from "./QueueOverlay";
 import { usePlayer } from "../../context/PlayerContext.jsx";
 import "../../styles/layout.css";
 
@@ -62,8 +63,15 @@ function PlayerBar() {
       )}
 
       <div className="player-track-info">
-        <h3>{trackTitle}</h3>
-        <p>{trackArtist}</p>
+        <div className="player-track-title-row">
+          <div>
+            <h3>{trackTitle}</h3>
+            <p>{trackArtist}</p>
+          </div>
+
+          <QueueOverlay />
+        </div>
+
         {hasLocalTrack && <span className="player-playback-status">{playbackStatus}</span>}
       </div>
 

@@ -1,26 +1,34 @@
 .simplified-page {
+    min-height: calc(100vh - 160px);
+    padding-bottom: 120px;
     display: flex;
     flex-direction: column;
     gap: 28px;
 }
 
 .simplified-player-panel {
-    min-height: 560px;
-    padding: 40px;
-    display: flex;
-    flex-direction: column;
+    min-height: calc(100vh - 260px);
+    width: min(100%, 1200px);
+    margin: 0 auto;
+    padding: clamp(32px, 5vw, 72px);
+    display: grid;
+    grid-template-columns: minmax(260px, 420px) minmax(280px, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
     align-items: center;
     justify-content: center;
-    gap: 28px;
-    text-align: center;
+    gap: clamp(28px, 5vw, 72px) clamp(32px, 6vw, 96px);
+    text-align: left;
     background: #121212;
     border: 1px solid #252525;
     border-radius: 24px;
 }
 
 .simplified-cover-placeholder {
-    width: min(360px, 80vw);
+    width: min(100%, 420px);
     aspect-ratio: 1;
+    grid-row: 1 / span 2;
+    justify-self: end;
     display: grid;
     place-items: center;
     background: linear-gradient(135deg, #222, #111);
@@ -28,19 +36,117 @@
     border-radius: 24px;
     color: #aaa;
     font-weight: 700;
+    overflow: hidden;
+}
+
+.simplified-cover-placeholder img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.simplified-track-info {
+    max-width: 520px;
+    align-self: end;
 }
 
 .simplified-track-info h2 {
-    margin: 0 0 8px;
-    font-size: 2rem;
+    margin: 8px 0;
+    font-size: clamp(2.2rem, 5vw, 4.5rem);
+    line-height: 1;
 }
 
 .simplified-track-info p {
     margin: 4px 0;
     color: #aaa;
+    font-size: clamp(1rem, 1.4vw, 1.35rem);
 }
 
 .simplified-album-name {
     color: #d6d6d6;
     font-weight: 700;
+}
+
+.simplified-controls-row {
+    grid-column: 2;
+    align-self: start;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 22px;
+    margin-top: 0;
+}
+
+.simplified-controls-row .player-controls {
+    gap: 20px;
+}
+
+.simplified-controls-row .player-control-button {
+    width: 58px;
+    height: 58px;
+    font-size: 1.35rem;
+}
+
+.simplified-controls-row .player-control-button.primary {
+    width: 82px;
+    height: 82px;
+    font-size: 1.75rem;
+}
+
+.simplified-controls-row .queue-toggle-button {
+    width: 48px;
+    height: 48px;
+    font-size: 1.6rem;
+}
+
+.simplified-controls-row .queue-overlay {
+    left: auto;
+    right: 0;
+    bottom: calc(100% + 14px);
+}
+
+@media (max-width: 900px) {
+    .simplified-player-panel {
+        min-height: auto;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        padding: 28px 20px 140px;
+        text-align: center;
+    }
+
+    .simplified-cover-placeholder {
+        width: min(78vw, 360px);
+        grid-row: auto;
+        justify-self: center;
+    }
+
+    .simplified-track-info {
+        max-width: none;
+        align-self: center;
+        text-align: center;
+    }
+
+    .simplified-controls-row {
+        grid-column: 1;
+        align-self: center;
+        justify-content: center;
+    }
+
+    .simplified-controls-row .player-control-button {
+        width: 52px;
+        height: 52px;
+        font-size: 1.2rem;
+    }
+
+    .simplified-controls-row .player-control-button.primary {
+        width: 72px;
+        height: 72px;
+        font-size: 1.5rem;
+    }
+
+    .simplified-controls-row .queue-toggle-button {
+        width: 44px;
+        height: 44px;
+        font-size: 1.4rem;
+    }
 }

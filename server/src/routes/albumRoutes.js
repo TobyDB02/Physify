@@ -29,11 +29,14 @@ function mapSpotifyTrack(track) {
   return {
     id: track.id,
     title: track.name,
+    artistName: track.artists?.map((artist) => artist.name).join(", ") || null,
     uri: track.uri,
     durationMs: track.duration_ms,
     durationSeconds: Math.round((track.duration_ms || 0) / 1000),
     trackNumber: track.track_number,
     discNumber: track.disc_number,
+    albumName: track.album?.name || null,
+    coverImage: track.album?.images?.[0]?.url || null,
     spotifyUrl: track.external_urls?.spotify || null,
     playCount: 0
   };
@@ -106,9 +109,12 @@ router.get("/saved", async (req, res) => {
       albums
     });
   } catch (err) {
-    return res.status(500).json({
+    const statusCode = isLocalPacingError(err.message) || isSpotifyRateLimitError(err.message) ? 429 : 500;
+
+    return res.status(statusCode).json({
       error: "Failed to fetch saved Spotify albums",
-      details: err.message
+      details: err.message,
+      retryAfterSeconds: getRetrySecondsFromMessage(err.message)
     });
   }
 });

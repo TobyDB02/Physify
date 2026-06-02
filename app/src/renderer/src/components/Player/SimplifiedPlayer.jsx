@@ -1,14 +1,16 @@
 import PlayerControls from "./PlayerControls";
+import QueueOverlay from "./QueueOverlay";
 import { usePlayer } from "../../context/PlayerContext.jsx";
 import "../../styles/simplified.css";
 
 function SimplifiedPlayer() {
-  const { currentTrack, isPlaying, isSpotifyConnected } = usePlayer();
+  const { currentTrack, isPlaying } = usePlayer();
 
   const trackTitle = currentTrack?.title || "No track playing";
   const artistName = currentTrack?.artist || "Connect to Spotify";
   const albumName = currentTrack?.album || "Album name will appear here";
   const albumCover = currentTrack?.albumCover;
+  const hasLocalTrack = Boolean(currentTrack?.title || currentTrack?.uri);
 
   return (
     <section className="simplified-player-panel" aria-label="Simplified player">
@@ -27,7 +29,10 @@ function SimplifiedPlayer() {
         <p className="simplified-album-name">{albumName}</p>
       </div>
 
-      <PlayerControls disabled={!isSpotifyConnected} />
+      <div className="simplified-controls-row" aria-label="Simplified playback controls">
+        <PlayerControls disabled={!hasLocalTrack} />
+        <QueueOverlay />
+      </div>
     </section>
   );
 }

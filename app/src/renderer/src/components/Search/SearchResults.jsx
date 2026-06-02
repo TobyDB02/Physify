@@ -6,6 +6,7 @@ function SearchResults({
   artists = [],
   songs = [],
   query = "",
+  isLoading = false,
   onAlbumSelect,
   onSongSelect
 }) {
@@ -21,7 +22,16 @@ function SearchResults({
     );
   }
 
-  if (!hasResults) {
+  if (isLoading) {
+    return (
+      <section className="search-results empty-state" aria-label="Search results">
+        <h2>Search Results</h2>
+        <p>Searching Spotify...</p>
+      </section>
+    );
+  }
+
+  if (hasQuery && !hasResults) {
     return (
       <section className="search-results empty-state" aria-label="Search results">
         <h2>Search Results</h2>

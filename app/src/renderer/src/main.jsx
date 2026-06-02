@@ -9,6 +9,7 @@ import { StatsProvider } from "./context/StatsContext.jsx";
 import { ProgressionProvider } from "./context/ProgressionContext.jsx";
 import { LibraryProvider } from "./context/LibraryContext.jsx";
 import { SearchProvider } from "./context/SearchContext.jsx";
+import { QueueProvider } from "./context/QueueContext.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>
@@ -17,7 +18,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                 <ProgressionProvider>
                     <LibraryProvider>
                         <SearchProvider>
-                            <App />
+                            <QueueProvider>
+                                <App />
+                            </QueueProvider>
                         </SearchProvider>
                     </LibraryProvider>
                 </ProgressionProvider>

@@ -1,6 +1,46 @@
+import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/progression.css";
 
+function getReleaseId(release) {
+  return release.id || release.albumId || release.name;
+}
+
+function getTrackedRelease(release, albumProgress) {
+  const releaseId = getReleaseId(release);
+  const releaseName = release.name || release.title;
+
+  return albumProgress[releaseId] || albumProgress[releaseName] || null;
+}
+
+function getReleaseProgress(release, albumProgress, songProgress) {
+  const trackedRelease = getTrackedRelease(release, albumProgress);
+
+  if (trackedRelease?.completionPercentage !== undefined) {
+    return Math.min(Math.max(Number(trackedRelease.completionPercentage) || 0, 0), 100);
+  }
+
+  const releaseId = getReleaseId(release);
+  const releaseName = release.name || release.title;
+
+  const trackedSongs = Object.values(songProgress || {}).filter((song) => {
+    return song.albumId === releaseId || song.albumName === releaseName;
+  });
+
+  const totalTracks = Number(release.totalTracks) || trackedSongs.length || 0;
+  const listenedTracks = trackedSongs.filter((song) => Number(song.playCount) > 0).length;
+
+  if (totalTracks > 0) {
+    return Math.min(Math.max((listenedTracks / totalTracks) * 100, 0), 100);
+  }
+
+  if (Number(trackedRelease?.playCount) > 0) return 100;
+
+  return Math.min(Math.max(Number(release.progress) || 0, 0), 100);
+}
+
 function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
+  const { albumProgress, songProgress } = useProgression();
+
   if (!Array.isArray(releases) || releases.length === 0) {
     return (
       <section className="discography-progression" aria-label="Discography progression">
@@ -24,13 +64,14 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
 
       <div className="discography-progression__grid">
         {releases.map((release) => {
-          const progress = Math.min(Math.max(Number(release.progress) || 0, 0), 100);
+          const progress = getReleaseProgress(release, albumProgress, songProgress);
           const isComplete = progress >= 100;
-          const releaseName = release.name || "Unknown Release";
+          const trackedRelease = getTrackedRelease(release, albumProgress);
+          const releaseName = release.name || release.title || trackedRelease?.name || "Unknown Release";
 
           return (
             <button
-              key={release.id || releaseName}
+              key={getReleaseId(release) || releaseName}
               type="button"
               className={`discography-card ${isComplete ? "discography-card--complete" : ""}`}
               onClick={() => onReleaseSelect?.(release)}

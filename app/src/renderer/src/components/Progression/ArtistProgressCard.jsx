@@ -1,6 +1,9 @@
+import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/progression.css";
 
 function ArtistProgressCard({ artist, onViewDiscography }) {
+  const { artistProgress, albumProgress, songProgress } = useProgression();
+
   if (!artist) {
     return (
       <section className="artist-progress-card artist-progress-card--empty">
@@ -11,10 +14,23 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
   }
 
   const artistName = artist.name || "Unknown Artist";
-  const totalReleases = Number(artist.totalReleases) || 0;
-  const completedReleases = Number(artist.completedReleases) || 0;
-  const totalTracks = Number(artist.totalTracks) || 0;
-  const listenedTracks = Number(artist.listenedTracks) || 0;
+  const artistId = artist.id || artist.artistId || artistName;
+  const trackedArtist = artistProgress[artistId] || artistProgress[artistName] || null;
+
+  const trackedAlbums = Object.values(albumProgress || {}).filter((album) => {
+    return album.artistId === artistId || album.artistName === artistName;
+  });
+
+  const trackedSongs = Object.values(songProgress || {}).filter((song) => {
+    return song.artistId === artistId || song.artistName === artistName;
+  });
+
+  const totalReleases = Number(artist.totalReleases) || trackedAlbums.length || 0;
+  const completedReleases = trackedAlbums.filter((album) => Number(album.playCount) > 0).length;
+  const totalTracks = Number(artist.totalTracks) || trackedSongs.length || 0;
+  const listenedTracks = trackedArtist?.songsListened
+    ? Object.keys(trackedArtist.songsListened).length
+    : trackedSongs.filter((song) => Number(song.playCount) > 0).length;
 
   const releaseProgress = totalReleases > 0
     ? Math.min((completedReleases / totalReleases) * 100, 100)
@@ -60,8 +76,12 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
             <span>Total releases</span>
           </div>
           <div>
-            <strong>{Math.round(trackProgress)}%</strong>
+            <strong>{listenedTracks}</strong>
             <span>Tracks listened</span>
+          </div>
+          <div>
+            <strong>{Math.round(trackProgress)}%</strong>
+            <span>Track completion</span>
           </div>
         </div>
 

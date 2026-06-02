@@ -1,11 +1,63 @@
+import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/progression.css";
 
-function LevelBadge({ level = 1, label = "Listener", points = 0, nextLevelPoints = 100 }) {
-  const safeLevel = Number.isFinite(level) && level > 0 ? level : 1;
-  const safeLabel = label || "Listener";
-  const safePoints = Number.isFinite(points) ? points : 0;
-  const safeNextLevelPoints = Number.isFinite(nextLevelPoints) && nextLevelPoints > 0 ? nextLevelPoints : 100;
-  const progressPercentage = Math.min(Math.max((safePoints / safeNextLevelPoints) * 100, 0), 100);
+function getFirstNumber(...values) {
+  const foundValue = values.find((value) => Number.isFinite(Number(value)));
+  return foundValue === undefined ? null : Number(foundValue);
+}
+
+function getLevelLabel(level) {
+  if (level >= 20) return "Legendary Listener";
+  if (level >= 15) return "Elite Listener";
+  if (level >= 10) return "Dedicated Listener";
+  if (level >= 5) return "Growing Listener";
+
+  return "Listener";
+}
+
+function LevelBadge({ level, label, points, nextLevelPoints }) {
+  const progression = useProgression();
+
+  const realLevel = getFirstNumber(
+    level,
+    progression.level,
+    progression.currentLevel,
+    progression.userLevel,
+    progression.progressionStats?.level,
+    progression.calculatedProgression?.level
+  ) || 1;
+
+  const realPoints = getFirstNumber(
+    points,
+    progression.currentExp,
+    progression.levelExp,
+    progression.expInCurrentLevel,
+    progression.progressionStats?.currentExp,
+    progression.progressionStats?.levelExp,
+    progression.calculatedProgression?.currentExp,
+    progression.calculatedProgression?.levelExp,
+    progression.totalExp,
+    progression.progressionStats?.totalExp,
+    progression.calculatedProgression?.totalExp
+  ) || 0;
+
+  const realNextLevelPoints = getFirstNumber(
+    nextLevelPoints,
+    progression.maxExp,
+    progression.expToNextLevel,
+    progression.nextLevelExp,
+    progression.progressionStats?.maxExp,
+    progression.progressionStats?.expToNextLevel,
+    progression.calculatedProgression?.maxExp,
+    progression.calculatedProgression?.expToNextLevel
+  ) || 100;
+
+  const safeLevel = realLevel > 0 ? realLevel : 1;
+  const safeLabel = label || progression.label || progression.rankLabel || progression.progressionStats?.label || getLevelLabel(safeLevel);
+  const safePoints = Math.max(Number(realPoints) || 0, 0);
+  const safeNextLevelPoints = Number(realNextLevelPoints) > 0 ? Number(realNextLevelPoints) : 100;
+  const clampedPoints = Math.min(safePoints, safeNextLevelPoints);
+  const progressPercentage = Math.min(Math.max((clampedPoints / safeNextLevelPoints) * 100, 0), 100);
   const roundedProgressPercentage = Math.round(progressPercentage);
 
   return (
@@ -33,7 +85,7 @@ function LevelBadge({ level = 1, label = "Listener", points = 0, nextLevelPoints
         </div>
 
         <p className="level-badge__points">
-          {safePoints} / {safeNextLevelPoints} points to next level
+          {clampedPoints} / {safeNextLevelPoints} points to next level
         </p>
       </div>
     </section>

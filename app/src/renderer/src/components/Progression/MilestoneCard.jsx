@@ -1,17 +1,60 @@
+import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/progression.css";
 
-function MilestoneCard({ title = "Untitled milestone", description = "No description available", unlocked = false }) {
+function getMilestoneKey(title, id) {
+  return id || title;
+}
+
+function isMilestoneUnlocked({ milestoneKey, title, unlocked, progression }) {
+  if (typeof unlocked === "boolean" && unlocked) return true;
+
+  const unlockedMilestones = progression.unlockedMilestones || [];
+  const milestoneProgress = progression.milestoneProgress || {};
+  const progressionMilestones = progression.milestones || [];
+
+  if (Array.isArray(unlockedMilestones)) {
+    const matchedUnlockedMilestone = unlockedMilestones.some((milestone) => {
+      if (typeof milestone === "string") return milestone === milestoneKey || milestone === title;
+      return milestone?.id === milestoneKey || milestone?.title === title || milestone?.name === title;
+    });
+
+    if (matchedUnlockedMilestone) return true;
+  }
+
+  if (milestoneProgress[milestoneKey]?.unlocked || milestoneProgress[title]?.unlocked) {
+    return true;
+  }
+
+  if (Array.isArray(progressionMilestones)) {
+    return progressionMilestones.some((milestone) => {
+      const sameMilestone = milestone?.id === milestoneKey || milestone?.title === title || milestone?.name === title;
+      return sameMilestone && Boolean(milestone?.unlocked);
+    });
+  }
+
+  return Boolean(unlocked);
+}
+
+function MilestoneCard({ id, title = "Untitled milestone", description = "No description available", unlocked = false }) {
+  const progression = useProgression();
   const safeTitle = title || "Untitled milestone";
   const safeDescription = description || "No description available";
-  const statusText = unlocked ? "Unlocked" : "Locked";
+  const milestoneKey = getMilestoneKey(safeTitle, id);
+  const realUnlocked = isMilestoneUnlocked({
+    milestoneKey,
+    title: safeTitle,
+    unlocked,
+    progression
+  });
+  const statusText = realUnlocked ? "Unlocked" : "Locked";
 
   return (
     <article
-      className={unlocked ? "milestone-card unlocked" : "milestone-card locked"}
+      className={realUnlocked ? "milestone-card unlocked" : "milestone-card locked"}
       aria-label={`${safeTitle} milestone: ${statusText}`}
     >
       <div className="milestone-icon" aria-hidden="true">
-        {unlocked ? "✓" : "🔒"}
+        {realUnlocked ? "✓" : "🔒"}
       </div>
 
       <div className="milestone-content">

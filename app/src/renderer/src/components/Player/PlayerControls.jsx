@@ -1,9 +1,17 @@
 import { useState } from "react";
 import { usePlayer } from "../../context/PlayerContext.jsx";
+import { useQueue } from "../../context/QueueContext.jsx";
 import "../../styles/layout.css";
 
 function PlayerControls({ disabled = false }) {
   const { activeDevice, isPlaying, setIsPlaying } = usePlayer();
+  const {
+    queue,
+    playNextQueuedTrack,
+    playPreviousQueuedTrack,
+    setQueuePaused,
+    setQueueResumed
+  } = useQueue();
   const [controlError, setControlError] = useState("");
   const [isControlLoading, setIsControlLoading] = useState(false);
 
@@ -32,6 +40,13 @@ function PlayerControls({ disabled = false }) {
 
     try {
       await sendSpotifyControlRequest(isPlaying ? "pause" : "play", "Spotify playback control failed");
+
+      if (isPlaying) {
+        setQueuePaused();
+      } else {
+        setQueueResumed();
+      }
+
       setIsPlaying(!isPlaying);
     } catch (err) {
       setControlError(err.message || "Spotify playback control failed");
@@ -47,8 +62,12 @@ function PlayerControls({ disabled = false }) {
     setControlError("");
 
     try {
-      await sendSpotifyControlRequest("previous", "Failed to skip to previous Spotify track");
-      setIsPlaying(true);
+      if (queue.length > 0) {
+        playPreviousQueuedTrack();
+      } else {
+        await sendSpotifyControlRequest("previous", "Failed to skip to previous Spotify track");
+        setIsPlaying(true);
+      }
     } catch (err) {
       setControlError(err.message || "Failed to skip to previous Spotify track");
     } finally {
@@ -63,8 +82,12 @@ function PlayerControls({ disabled = false }) {
     setControlError("");
 
     try {
-      await sendSpotifyControlRequest("next", "Failed to skip to next Spotify track");
-      setIsPlaying(true);
+      if (queue.length > 0) {
+        playNextQueuedTrack();
+      } else {
+        await sendSpotifyControlRequest("next", "Failed to skip to next Spotify track");
+        setIsPlaying(true);
+      }
     } catch (err) {
       setControlError(err.message || "Failed to skip to next Spotify track");
     } finally {
