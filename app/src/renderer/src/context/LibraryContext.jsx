@@ -85,13 +85,17 @@ function LibraryProvider({ children }) {
   const [libraryError, setLibraryError] = useState("");
   const hasLoadedLibrary = useRef(false);
 
-  async function loadSavedAlbums() {
+  async function loadSavedAlbums({ fetchAll = false, limit = 20 } = {}) {
     setLibraryLoading(true);
     setLibraryError("");
 
     try {
-      const response = await fetch("http://127.0.0.1:5050/api/albums/saved?all=false&limit=20");
-      //const response = await fetch("http://127.0.0.1:5050/api/albums/saved?all=true&limit=50");
+      const query = new URLSearchParams({
+        all: String(fetchAll),
+        limit: String(limit)
+      });
+
+      const response = await fetch(`http://127.0.0.1:5050/api/albums/saved?${query.toString()}`);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
@@ -108,11 +112,19 @@ function LibraryProvider({ children }) {
     }
   }
 
+  function loadFullLibrary() {
+    return loadSavedAlbums({ fetchAll: true, limit: 50 });
+  }
+
+  function loadPreviewLibrary() {
+    return loadSavedAlbums({ fetchAll: false, limit: 20 });
+  }
+
   useEffect(() => {
     if (hasLoadedLibrary.current) return;
 
     hasLoadedLibrary.current = true;
-    loadSavedAlbums();
+    loadPreviewLibrary();
   }, []);
 
   const filteredAlbums = useMemo(() => {
@@ -201,6 +213,8 @@ function LibraryProvider({ children }) {
       libraryLoading,
       libraryError,
       loadSavedAlbums,
+      loadFullLibrary,
+      loadPreviewLibrary,
       setAlbums,
       setPlaylists,
       setArtists,

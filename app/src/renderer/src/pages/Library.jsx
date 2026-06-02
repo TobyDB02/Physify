@@ -13,6 +13,10 @@ function Library() {
     sortOption,
     viewMode,
     albumsPerRow,
+    libraryLoading,
+    libraryError,
+    loadFullLibrary,
+    loadPreviewLibrary,
     showAlbumNames,
     showArtistNames,
     updateSearchQuery,
@@ -123,6 +127,29 @@ function Library() {
             <option value={6}>6 per row</option>
           </select>
         )}
+      </section>
+
+      <section className="library-load-actions" aria-label="Spotify library loading options">
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={loadPreviewLibrary}
+          disabled={libraryLoading}
+        >
+          Load Preview
+        </button>
+
+        <button
+          className="primary-button"
+          type="button"
+          onClick={loadFullLibrary}
+          disabled={libraryLoading}
+        >
+          Load Full Library
+        </button>
+
+        {libraryLoading && <p className="library-loading-message">Loading Spotify library...</p>}
+        {libraryError && <p className="library-error">{libraryError}</p>}
       </section>
 
       <LibraryFilters

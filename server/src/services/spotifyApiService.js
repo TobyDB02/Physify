@@ -1,8 +1,48 @@
+const {
+    getCachedValue,
+    setCachedValue
+} = require("./spotifyCacheService");
+const {
+    isRequestCoolingDown,
+    setRequestCooldown,
+    getRemainingCooldownSeconds
+} = require("./spotifyRateLimitService");
 const { getValidAccessToken } = require("./tokenService");
+
 
 const SPOTIFY_API_BASE_URL = "https://api.spotify.com/v1";
 
-async function spotifyRequest(endpoint, options = {}) {
+
+function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getCacheKey(endpoint, options = {}) {
+    const method = options.method || "GET";
+    return `${method}:${endpoint}`;
+}
+
+
+
+async function spotifyRequest(endpoint, options = {}, attempt = 0) {
+    const method = options.method || "GET";
+    const cacheKey = getCacheKey(endpoint, options);
+    const cooldownKey = cacheKey;
+
+    if (method === "GET") {
+        const cachedResponse = getCachedValue(cacheKey);
+
+        if (cachedResponse) {
+            return cachedResponse;
+        }
+    }
+
+    if (isRequestCoolingDown(cooldownKey)) {
+        throw new Error(
+            `Spotify request is cooling down. Try again in ${getRemainingCooldownSeconds(cooldownKey)} seconds.`
+        );
+    }
+
     const accessToken = await getValidAccessToken();
 
     const response = await fetch(`${SPOTIFY_API_BASE_URL}${endpoint}`, {
@@ -23,22 +63,33 @@ async function spotifyRequest(endpoint, options = {}) {
         data = text;
     }
 
-    if (!response.ok) {
-        if (response.status === 429) {
-            const retryAfter = response.headers.get("retry-after");
-            throw new Error(
-                retryAfter
-                    ? `Spotify rate limit exceeded. Try again in ${retryAfter} seconds.`
-                    : "Spotify rate limit exceeded. Try again later."
-            );
+    if (response.status === 429) {
+        const retryAfter = Number(response.headers.get("retry-after"));
+        const retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0
+            ? retryAfter
+            : Math.min(2 ** attempt, 30);
+
+        setRequestCooldown(cooldownKey, retryAfterSeconds * 1000);
+
+        if (attempt < 2 && retryAfterSeconds <= 10) {
+            await wait(retryAfterSeconds * 1000);
+            return spotifyRequest(endpoint, options, attempt + 1);
         }
 
+        throw new Error(`Spotify rate limit exceeded. Try again in ${retryAfterSeconds} seconds.`);
+    }
+
+    if (!response.ok) {
         throw new Error(
             data?.error?.message ||
             data?.error_description ||
             data ||
             "Spotify API request failed"
         );
+    }
+
+    if (method === "GET") {
+        setCachedValue(cacheKey, data);
     }
 
     return data;
