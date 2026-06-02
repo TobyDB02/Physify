@@ -1,0 +1,121 @@
+import "../../styles/progression.css";
+
+function ArtistProgressCard({ artist, onViewDiscography }) {
+  if (!artist) {
+    return (
+      <section className="artist-progress-card artist-progress-card--empty">
+        <h2>No artist selected</h2>
+        <p>Search for an artist to view your listening progress.</p>
+      </section>
+    );
+  }
+
+  const artistName = artist.name || "Unknown Artist";
+  const totalReleases = Number(artist.totalReleases) || 0;
+  const completedReleases = Number(artist.completedReleases) || 0;
+  const totalTracks = Number(artist.totalTracks) || 0;
+  const listenedTracks = Number(artist.listenedTracks) || 0;
+
+  const releaseProgress = totalReleases > 0
+    ? Math.min((completedReleases / totalReleases) * 100, 100)
+    : 0;
+
+  const trackProgress = totalTracks > 0
+    ? Math.min((listenedTracks / totalTracks) * 100, 100)
+    : 0;
+
+  return (
+    <section className="artist-progress-card" aria-label={`${artistName} progress summary`}>
+      <div className="artist-progress-card__image-wrapper">
+        {artist.imageUrl ? (
+          <img
+            className="artist-progress-card__image"
+            src={artist.imageUrl}
+            alt={`${artistName} profile`}
+          />
+        ) : (
+          <div className="artist-progress-card__placeholder" aria-hidden="true">
+            ♪
+          </div>
+        )}
+      </div>
+
+      <div className="artist-progress-card__content">
+        <p className="artist-progress-card__eyebrow">Artist Progress</p>
+        <h2 className="artist-progress-card__name">{artistName}</h2>
+
+        {artist.genres?.length > 0 && (
+          <p className="artist-progress-card__genres">
+            {artist.genres.slice(0, 3).join(" • ")}
+          </p>
+        )}
+
+        <div className="artist-progress-card__stats">
+          <div>
+            <strong>{completedReleases}</strong>
+            <span>Completed releases</span>
+          </div>
+          <div>
+            <strong>{totalReleases}</strong>
+            <span>Total releases</span>
+          </div>
+          <div>
+            <strong>{Math.round(trackProgress)}%</strong>
+            <span>Tracks listened</span>
+          </div>
+        </div>
+
+        <div className="artist-progress-card__progress-group">
+          <div className="artist-progress-card__progress-label">
+            <span>Release completion</span>
+            <strong>{Math.round(releaseProgress)}%</strong>
+          </div>
+          <div
+            className="artist-progress-card__progress"
+            role="progressbar"
+            aria-label={`${Math.round(releaseProgress)}% release completion`}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={Math.round(releaseProgress)}
+          >
+            <div
+              className="artist-progress-card__progress-fill"
+              style={{ width: `${releaseProgress}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="artist-progress-card__progress-group">
+          <div className="artist-progress-card__progress-label">
+            <span>Track completion</span>
+            <strong>{Math.round(trackProgress)}%</strong>
+          </div>
+          <div
+            className="artist-progress-card__progress"
+            role="progressbar"
+            aria-label={`${Math.round(trackProgress)}% track completion`}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={Math.round(trackProgress)}
+          >
+            <div
+              className="artist-progress-card__progress-fill"
+              style={{ width: `${trackProgress}%` }}
+            />
+          </div>
+        </div>
+
+        <button
+          className="artist-progress-card__button"
+          type="button"
+          onClick={() => onViewDiscography?.(artist)}
+          disabled={!onViewDiscography}
+        >
+          View discography
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export default ArtistProgressCard;

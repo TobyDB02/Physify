@@ -1,20 +1,23 @@
-
-
 import "../../styles/progression.css";
 
-function MilestoneCard({ title, description, unlocked = false }) {
+function MilestoneCard({ title = "Untitled milestone", description = "No description available", unlocked = false }) {
+  const safeTitle = title || "Untitled milestone";
+  const safeDescription = description || "No description available";
+  const statusText = unlocked ? "Unlocked" : "Locked";
+
   return (
-    <article className={unlocked ? "milestone-card unlocked" : "milestone-card locked"}>
+    <article
+      className={unlocked ? "milestone-card unlocked" : "milestone-card locked"}
+      aria-label={`${safeTitle} milestone: ${statusText}`}
+    >
       <div className="milestone-icon" aria-hidden="true">
-        {unlocked ? "✓" : "锁"}
+        {unlocked ? "✓" : "🔒"}
       </div>
 
       <div className="milestone-content">
-        <h3>{title}</h3>
-        <p>{description}</p>
-        <span className="milestone-status">
-          {unlocked ? "Unlocked" : "Locked"}
-        </span>
+        <h3>{safeTitle}</h3>
+        <p>{safeDescription}</p>
+        <span className="milestone-status">{statusText}</span>
       </div>
     </article>
   );

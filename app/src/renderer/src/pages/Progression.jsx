@@ -1,5 +1,8 @@
 import ExpBar from "../components/Progression/ExpBar";
 import MilestoneCard from "../components/Progression/MilestoneCard";
+import LevelBadge from "../components/Progression/LevelBadge";
+import ArtistProgressCard from "../components/Progression/ArtistProgressCard";
+import DiscographyProgressionGrid from "../components/Progression/DiscographyProgressionGrid";
 import { useProgression } from "../context/ProgressionContext.jsx";
 import "../styles/progression.css";
 
@@ -27,6 +30,51 @@ function Progression() {
   const unlockedMilestoneCount = unlockedMilestones.length;
   const totalMilestoneCount = milestones.length;
 
+  const selectedArtist = {
+    name: "Demo Artist",
+    imageUrl: "",
+    genres: ["progressive listening", "spotify companion"],
+    totalReleases: Math.max(albumsTracked, 3),
+    completedReleases: Math.min(albumsTracked, Math.max(albumsTracked, 3)),
+    totalTracks: Math.max(songsTracked, 30),
+    listenedTracks: songsTracked
+  };
+
+  const demoReleases = [
+    {
+      id: "demo-album-001",
+      name: "Demo Album One",
+      releaseYear: "2026",
+      type: "Album",
+      imageUrl: "",
+      progress: albumsTracked > 0 ? 100 : 35
+    },
+    {
+      id: "demo-album-002",
+      name: "Deep Cuts Collection",
+      releaseYear: "2025",
+      type: "Album",
+      imageUrl: "",
+      progress: songsTracked > 0 ? 60 : 15
+    },
+    {
+      id: "demo-single-001",
+      name: "Opening Track",
+      releaseYear: "2026",
+      type: "Single",
+      imageUrl: "",
+      progress: songProgress["demo-song-001"] ? 100 : 0
+    }
+  ];
+
+  function handleViewDiscography(artist) {
+    console.log("Viewing discography for:", artist.name);
+  }
+
+  function handleReleaseSelect(release) {
+    console.log("Selected release:", release.name);
+  }
+
   function handleDemoListen() {
     recordSongProgress?.({
       songId: "demo-song-001",
@@ -50,10 +98,12 @@ function Progression() {
       </section>
 
       <section className="feature-grid" aria-label="Progression overview">
-        <article className="feature-card">
-          <h3>Current Level</h3>
-          <p>Level {level}</p>
-        </article>
+        <LevelBadge
+          level={level}
+          label="Spotify Companion"
+          points={Number(currentExp)}
+          nextLevelPoints={Number(expToNextLevel)}
+        />
 
         <article className="feature-card">
           <h3>Total EXP</h3>
@@ -93,6 +143,20 @@ function Progression() {
           level={level}
           currentExp={Number(currentExp)}
           maxExp={Number(expToNextLevel)}
+        />
+      </section>
+
+      <section className="progression-section">
+        <ArtistProgressCard
+          artist={selectedArtist}
+          onViewDiscography={handleViewDiscography}
+        />
+      </section>
+
+      <section className="progression-section">
+        <DiscographyProgressionGrid
+          releases={demoReleases}
+          onReleaseSelect={handleReleaseSelect}
         />
       </section>
 
