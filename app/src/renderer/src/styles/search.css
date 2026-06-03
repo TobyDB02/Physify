@@ -98,6 +98,18 @@
   background: #181818;
   border: 1px solid #2a2a2a;
   border-radius: 16px;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+.search-result-card:hover:not(:disabled) {
+  border-color: #1db954;
+  background: #202020;
+  transform: translateY(-2px);
+}
+
+.search-result-card:disabled {
+  cursor: not-allowed;
 }
 
 .search-result-card.compact {
@@ -106,9 +118,38 @@
 
 .search-result-card.unlistened {
   opacity: 0.6;
+  background: #151515;
+  border-color: #242424;
+}
+
+.search-result-card.unlistened:hover:not(:disabled) {
+  opacity: 0.78;
+  border-color: #555;
+  background: #1a1a1a;
 }
 
 .search-result-card.unlistened .search-result-artwork {
+  filter: grayscale(100%);
+}
+
+.search-result-card.unlistened h4,
+.search-result-card.unlistened p {
+  color: #777;
+}
+
+.search-result-card.compact.unlistened {
+  opacity: 0.6;
+  background: #151515;
+  border-color: #242424;
+}
+
+.search-result-card.compact.unlistened:hover:not(:disabled) {
+  opacity: 0.78;
+  border-color: #555;
+  background: #1a1a1a;
+}
+
+.search-result-card.compact.unlistened .search-result-artwork {
   filter: grayscale(100%);
 }
 
@@ -124,6 +165,14 @@
   font-size: 0.8rem;
   font-weight: 700;
   overflow: hidden;
+}
+
+.search-result-card:hover:not(:disabled) .search-result-artwork {
+  border-color: #1db954;
+}
+
+.search-result-card.unlistened:hover:not(:disabled) .search-result-artwork {
+  border-color: #555;
 }
 
 .search-result-card.compact .search-result-artwork {

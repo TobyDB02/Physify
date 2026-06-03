@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import SearchResults from "../components/Search/SearchResults";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import { useSearch } from "../context/SearchContext.jsx";
+import { useProgression } from "../context/ProgressionContext.jsx";
 import "../styles/search.css";
 
 function Search() {
   const navigate = useNavigate();
   const { playTrack, setIsPlaying } = usePlayer();
+  const { songProgress } = useProgression();
   const {
     query,
     setQuery,
@@ -124,7 +126,10 @@ function Search() {
         title: song.title || "Unknown Track",
         artist: song.artistName || "Unknown Artist",
         album: song.albumName || "Unknown Album",
-        albumCover: song.coverImage || null,
+        albumImageUrl: song.imageUrl || song.coverImage || song.albumCover || null,
+        albumCover: song.coverImage || song.imageUrl || song.albumCover || null,
+        coverImage: song.coverImage || song.imageUrl || song.albumCover || null,
+        imageUrl: song.imageUrl || song.coverImage || song.albumCover || null,
         durationMs: song.durationMs || 0,
         progressMs: 0,
         uri: song.uri
@@ -139,6 +144,24 @@ function Search() {
     imageUrl: artist.imageUrl || artist.artistImageUrl || artist.images?.[0]?.url || artist.images?.[1]?.url || null,
     artistImageUrl: artist.artistImageUrl || artist.imageUrl || artist.images?.[0]?.url || artist.images?.[1]?.url || null
   }));
+
+  const normalisedSongs = (searchResults.songs || []).map((song) => {
+    const matchingProgress = songProgress?.[song.id] ||
+      Object.values(songProgress || {}).find((trackedSong) => {
+        return trackedSong?.songId === song.id ||
+          trackedSong?.id === song.id ||
+          trackedSong?.songName === song.title ||
+          trackedSong?.title === song.title;
+      });
+
+    return {
+      ...song,
+      imageUrl: song.imageUrl || song.coverImage || song.albumCover || song.images?.[0]?.url || null,
+      coverImage: song.coverImage || song.imageUrl || song.albumCover || song.images?.[0]?.url || null,
+      albumCover: song.albumCover || song.coverImage || song.imageUrl || song.images?.[0]?.url || null,
+      listened: Boolean(song.listened || Number(matchingProgress?.playCount) > 0)
+    };
+  });
 
   return (
     <main className="page search-page">
@@ -176,7 +199,7 @@ function Search() {
       <SearchResults
         albums={searchResults.albums}
         artists={normalisedArtists}
-        songs={searchResults.songs}
+        songs={normalisedSongs}
         query={query}
         isLoading={searchLoading}
         onAlbumSelect={handleAlbumSelect}

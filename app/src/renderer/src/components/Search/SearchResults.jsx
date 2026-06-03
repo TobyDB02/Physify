@@ -117,7 +117,7 @@ function SearchResults({
 
               return (
                 <button
-                  className="search-result-card compact"
+                  className={song.listened ? "search-result-card compact" : "search-result-card compact unlistened"}
                   key={song.id || songTitle}
                   type="button"
                   onClick={() => onSongSelect?.(song)}

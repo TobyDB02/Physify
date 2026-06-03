@@ -225,9 +225,9 @@ function ProgressionProvider({ children }) {
         firstBilledArtistName,
         albumId: safeAlbumId,
         albumName: safeAlbumName,
-        albumImageUrl: safeAlbumImageUrl || previousProgress[songId]?.albumImageUrl || previousProgress[songId]?.coverImage || "",
-        coverImage: safeAlbumImageUrl || previousProgress[songId]?.coverImage || previousProgress[songId]?.albumImageUrl || "",
-        imageUrl: safeAlbumImageUrl || previousProgress[songId]?.imageUrl || previousProgress[songId]?.albumImageUrl || "",
+        albumImageUrl: previousProgress[songId]?.albumImageUrl || previousProgress[songId]?.coverImage || safeAlbumImageUrl || "",
+        coverImage: previousProgress[songId]?.coverImage || previousProgress[songId]?.albumImageUrl || safeAlbumImageUrl || "",
+        imageUrl: previousProgress[songId]?.imageUrl || previousProgress[songId]?.albumImageUrl || safeAlbumImageUrl || "",
         playCount: (previousProgress[songId]?.playCount || 0) + 1,
         expEarned: (previousProgress[songId]?.expEarned || 0) + finalExp,
         firstListenedAt: previousProgress[songId]?.firstListenedAt || new Date().toISOString(),
@@ -235,22 +235,32 @@ function ProgressionProvider({ children }) {
       }
     }));
 
-    setAlbumProgress((previousProgress) => ({
-      ...previousProgress,
-      [safeAlbumId]: {
-        id: safeAlbumId,
-        name: safeAlbumName,
-        artistId: safeArtistId,
-        artistName: safeArtistName,
-        firstBilledArtistId: safeArtistId,
-        firstBilledArtistName,
-        albumImageUrl: safeAlbumImageUrl || previousProgress[safeAlbumId]?.albumImageUrl || previousProgress[safeAlbumId]?.coverImage || "",
-        coverImage: safeAlbumImageUrl || previousProgress[safeAlbumId]?.coverImage || previousProgress[safeAlbumId]?.albumImageUrl || "",
-        imageUrl: safeAlbumImageUrl || previousProgress[safeAlbumId]?.imageUrl || previousProgress[safeAlbumId]?.albumImageUrl || "",
-        playCount: (previousProgress[safeAlbumId]?.playCount || 0) + 1,
-        expEarned: (previousProgress[safeAlbumId]?.expEarned || 0) + finalExp
-      }
-    }));
+    setAlbumProgress((previousProgress) => {
+      const existingAlbumProgress = previousProgress[safeAlbumId] || {};
+      const existingAlbumImage = existingAlbumProgress.albumImageUrl ||
+        existingAlbumProgress.coverImage ||
+        existingAlbumProgress.imageUrl ||
+        "";
+      const resolvedAlbumImageUrl = existingAlbumImage || safeAlbumImageUrl;
+
+      return {
+        ...previousProgress,
+        [safeAlbumId]: {
+          ...existingAlbumProgress,
+          id: existingAlbumProgress.id || safeAlbumId,
+          name: existingAlbumProgress.name || safeAlbumName,
+          artistId: existingAlbumProgress.artistId || safeArtistId,
+          artistName: existingAlbumProgress.artistName || safeArtistName,
+          firstBilledArtistId: existingAlbumProgress.firstBilledArtistId || safeArtistId,
+          firstBilledArtistName: existingAlbumProgress.firstBilledArtistName || firstBilledArtistName,
+          albumImageUrl: resolvedAlbumImageUrl,
+          coverImage: existingAlbumProgress.coverImage || resolvedAlbumImageUrl,
+          imageUrl: existingAlbumProgress.imageUrl || resolvedAlbumImageUrl,
+          playCount: (existingAlbumProgress.playCount || 0) + 1,
+          expEarned: (existingAlbumProgress.expEarned || 0) + finalExp
+        }
+      };
+    });
 
     setArtistProgress((previousProgress) => ({
       ...previousProgress,
