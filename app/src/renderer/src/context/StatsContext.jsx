@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const StatsContext = createContext(null);
 
@@ -19,6 +19,119 @@ function StatsProvider({ children }) {
   const [albumStats, setAlbumStats] = useState({});
   const [artistStats, setArtistStats] = useState({});
   const [playlistStats, setPlaylistStats] = useState({});
+
+  const [hasLoadedStats, setHasLoadedStats] = useState(false);
+  const [statsStorageError, setStatsStorageError] = useState("");
+  const skipInitialSaveRef = useRef(true);
+
+  useEffect(() => {
+    let ignoreRequest = false;
+
+    async function loadSavedStats() {
+      try {
+        const response = await fetch("http://127.0.0.1:5050/api/local-data/stats");
+        const savedStats = await response.json();
+
+        if (!response.ok) {
+          throw new Error(savedStats.details || savedStats.error || "Failed to load saved stats");
+        }
+
+        if (ignoreRequest) return;
+
+        setStats({
+          ...initialStats,
+          ...(savedStats.calculatedStats || savedStats.stats || {})
+        });
+        setSongStats(savedStats.songStats || {});
+        setAlbumStats(savedStats.albumStats || {});
+        setArtistStats(savedStats.artistStats || {});
+        setPlaylistStats(savedStats.playlistStats || {});
+        setStatsStorageError("");
+      } catch (err) {
+        if (!ignoreRequest) {
+          setStatsStorageError(err.message);
+        }
+      } finally {
+        if (!ignoreRequest) {
+          setHasLoadedStats(true);
+        }
+      }
+    }
+
+    loadSavedStats();
+
+    return () => {
+      ignoreRequest = true;
+    };
+  }, []);
+
+  const calculatedStats = useMemo(() => {
+    const songs = Object.values(songStats);
+    const albums = Object.values(albumStats);
+    const artists = Object.values(artistStats);
+    const playlists = Object.values(playlistStats);
+
+    const topSong = songs.toSorted((a, b) => b.playCount - a.playCount)[0] || null;
+    const topAlbum = albums.toSorted((a, b) => b.playCount - a.playCount)[0] || null;
+    const topArtist = artists.toSorted((a, b) => b.totalSeconds - a.totalSeconds)[0] || null;
+
+    return {
+      ...stats,
+      songsTracked: songs.length,
+      albumsTracked: albums.length,
+      artistsTracked: artists.length,
+      playlistsTracked: playlists.length,
+      topSong,
+      topAlbum,
+      topArtist
+    };
+  }, [stats, songStats, albumStats, artistStats, playlistStats]);
+
+  useEffect(() => {
+    if (!hasLoadedStats) return;
+
+    if (skipInitialSaveRef.current) {
+      skipInitialSaveRef.current = false;
+      return;
+    }
+
+    const saveTimeout = window.setTimeout(async () => {
+      try {
+        const statsData = {
+          calculatedStats,
+          songStats,
+          albumStats,
+          artistStats,
+          playlistStats
+        };
+
+        const response = await fetch("http://127.0.0.1:5050/api/local-data/stats", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(statsData)
+        });
+
+        const savedStats = await response.json();
+
+        if (!response.ok) {
+          throw new Error(savedStats.details || savedStats.error || "Failed to save stats");
+        }
+
+        setStatsStorageError("");
+      } catch (err) {
+        setStatsStorageError(err.message);
+      }
+    }, 500);
+
+    return () => window.clearTimeout(saveTimeout);
+  }, [
+    hasLoadedStats,
+    calculatedStats,
+    songStats,
+    albumStats,
+    artistStats,
+    playlistStats
+  ]);
 
   function recordListen({
     songId,
@@ -116,28 +229,6 @@ function StatsProvider({ children }) {
     setPlaylistStats({});
   }
 
-  const calculatedStats = useMemo(() => {
-    const songs = Object.values(songStats);
-    const albums = Object.values(albumStats);
-    const artists = Object.values(artistStats);
-    const playlists = Object.values(playlistStats);
-
-    const topSong = songs.toSorted((a, b) => b.playCount - a.playCount)[0] || null;
-    const topAlbum = albums.toSorted((a, b) => b.playCount - a.playCount)[0] || null;
-    const topArtist = artists.toSorted((a, b) => b.totalSeconds - a.totalSeconds)[0] || null;
-
-    return {
-      ...stats,
-      songsTracked: songs.length,
-      albumsTracked: albums.length,
-      artistsTracked: artists.length,
-      playlistsTracked: playlists.length,
-      topSong,
-      topAlbum,
-      topArtist
-    };
-  }, [stats, songStats, albumStats, artistStats, playlistStats]);
-
   const value = useMemo(
     () => ({
       stats: calculatedStats,
@@ -145,11 +236,21 @@ function StatsProvider({ children }) {
       albumStats,
       artistStats,
       playlistStats,
+      hasLoadedStats,
+      statsStorageError,
       recordListen,
       recordCompletedTrack,
       resetStats
     }),
-    [calculatedStats, songStats, albumStats, artistStats, playlistStats]
+    [
+      calculatedStats,
+      songStats,
+      albumStats,
+      artistStats,
+      playlistStats,
+      hasLoadedStats,
+      statsStorageError
+    ]
   );
 
   return <StatsContext.Provider value={value}>{children}</StatsContext.Provider>;

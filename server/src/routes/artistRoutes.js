@@ -3,6 +3,10 @@ const {
   getAllArtistAlbums,
   getAlbumTracks
 } = require("../services/spotifyApiService");
+const {
+  readArtistDiscographyCache,
+  writeArtistDiscographyCache
+} = require("../services/localJsonDatabaseService");
 
 const router = express.Router();
 
@@ -101,6 +105,20 @@ function removeDuplicateAlbums(albums = []) {
   return Array.from(albumsByNameAndYear.values());
 }
 
+function isCacheFresh(cachedDiscography, maxAgeMs = 24 * 60 * 60 * 1000) {
+  if (!cachedDiscography?.cachedAt) return false;
+
+  const cachedAtTime = new Date(cachedDiscography.cachedAt).getTime();
+
+  if (!Number.isFinite(cachedAtTime)) return false;
+
+  return Date.now() - cachedAtTime < maxAgeMs;
+}
+
+function getCacheKey({ artistId, maxAlbums, includeTracks }) {
+  return `${artistId}:${maxAlbums}:${includeTracks ? "with-tracks" : "metadata-only"}`;
+}
+
 router.get("/:artistId/discography", async (req, res) => {
   try {
     const { artistId } = req.params;
@@ -109,6 +127,17 @@ router.get("/:artistId/discography", async (req, res) => {
 
     if (!artistId) {
       return res.status(400).json({ error: "Artist ID is required" });
+    }
+
+    const cacheKey = getCacheKey({ artistId, maxAlbums, includeTracks });
+    const cache = await readArtistDiscographyCache();
+    const cachedDiscography = cache[cacheKey] || cache[artistId];
+
+    if (isCacheFresh(cachedDiscography)) {
+      return res.json({
+        ...cachedDiscography,
+        cacheStatus: "fresh"
+      });
     }
 
     const albumsResponse = await getAllArtistAlbums(artistId, maxAlbums);
@@ -146,14 +175,39 @@ router.get("/:artistId/discography", async (req, res) => {
     const totalAlbums = releases.length;
     const totalSongs = releases.reduce((total, release) => total + (Number(release.totalTracks) || 0), 0);
 
-    return res.json({
+    const discography = {
       artistId,
       totalAlbums,
       totalSongs,
-      releases
+      releases,
+      cachedAt: new Date().toISOString(),
+      cacheStatus: "refreshed"
+    };
+
+    await writeArtistDiscographyCache({
+      ...cache,
+      [artistId]: discography,
+      [cacheKey]: discography
     });
+
+    return res.json(discography);
   } catch (err) {
     const statusCode = isSpotifyRateLimitError(err.message) || isLocalPacingError(err.message) ? 429 : 500;
+
+    try {
+      const fallbackCache = await readArtistDiscographyCache();
+      const fallbackDiscography = fallbackCache[req.params.artistId];
+
+      if (fallbackDiscography) {
+        return res.json({
+          ...fallbackDiscography,
+          cacheStatus: "stale",
+          warning: err.message
+        });
+      }
+    } catch {
+      // Continue to the error response if the local cache cannot be read.
+    }
 
     return res.status(statusCode).json({
       error: "Failed to fetch artist discography",

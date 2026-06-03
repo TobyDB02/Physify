@@ -19,6 +19,11 @@ function getSongFirstBilledArtistId(song = {}) {
   return song.firstBilledArtistId || song.primaryArtistId || song.artistId || getSongFirstBilledArtistName(song);
 }
 
+function getNumberOrFallback(value, fallbackValue = 0) {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : fallbackValue;
+}
+
 function getTrackedRelease(release, albumProgress) {
   const releaseId = getReleaseId(release);
   const releaseName = release.name || release.title;
@@ -42,8 +47,10 @@ function getReleaseProgress(release, albumProgress, songProgress) {
     return sameAlbum && sameFirstBilledArtist;
   });
 
-  const totalTracks = Number(release.totalTracks) || trackedSongs.length || 0;
-  const listenedTracks = Number(release.listenedTracks) || trackedSongs.filter((song) => Number(song.playCount) > 0).length;
+  const fallbackTotalTracks = trackedSongs.length || release.songs?.length || 0;
+  const fallbackListenedTracks = trackedSongs.filter((song) => Number(song.playCount) > 0).length;
+  const totalTracks = getNumberOrFallback(release.totalTracks, fallbackTotalTracks);
+  const listenedTracks = getNumberOrFallback(release.listenedTracks, fallbackListenedTracks);
 
   if (totalTracks > 0) {
     return Math.min(Math.max((listenedTracks / totalTracks) * 100, 0), 100);
@@ -88,8 +95,19 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
           const isComplete = progress >= 100;
           const trackedRelease = getTrackedRelease(release, albumProgress);
           const releaseName = release.name || release.title || trackedRelease?.name || "Unknown Release";
-          const totalTracks = Number(release.totalTracks) || 0;
-          const listenedTracks = Number(release.listenedTracks) || 0;
+          const matchingTrackedSongs = Object.values(songProgress || {}).filter((song) => {
+            const sameAlbum = song.albumId === getReleaseId(release) || song.albumName === releaseName;
+            const sameFirstBilledArtist = !release.artistId && !release.artistName
+              ? true
+              : getSongFirstBilledArtistId(song) === release.artistId || getSongFirstBilledArtistName(song) === release.artistName;
+
+            return sameAlbum && sameFirstBilledArtist;
+          });
+          const totalTracks = getNumberOrFallback(release.totalTracks, matchingTrackedSongs.length || release.songs?.length || 0);
+          const listenedTracks = getNumberOrFallback(
+            release.listenedTracks,
+            matchingTrackedSongs.filter((song) => Number(song.playCount) > 0).length
+          );
 
           return (
             <button

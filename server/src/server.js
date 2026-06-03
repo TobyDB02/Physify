@@ -6,6 +6,7 @@ const spotifyAuthRoutes = require("./routes/spotifyAuthRoutes");
 const albumRoutes = require("./routes/albumRoutes");
 const artistRoutes = require("./routes/artistRoutes");
 const searchRoutes = require("./routes/searchRoutes");
+const localDataRoutes = require("./routes/localDataRoutes");
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.use("/api/spotify", spotifyAuthRoutes);
 app.use("/api/albums", albumRoutes);
 app.use("/api/artists", artistRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/local-data", localDataRoutes);
 
 const PORT = process.env.PORT || 5050;
 

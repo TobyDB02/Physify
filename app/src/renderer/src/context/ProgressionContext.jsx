@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const ProgressionContext = createContext(null);
 
@@ -53,6 +53,109 @@ function ProgressionProvider({ children }) {
   const [songProgress, setSongProgress] = useState({});
   const [albumProgress, setAlbumProgress] = useState({});
   const [artistProgress, setArtistProgress] = useState({});
+
+  const [hasLoadedProgression, setHasLoadedProgression] = useState(false);
+  const [progressionStorageError, setProgressionStorageError] = useState("");
+  const skipInitialSaveRef = useRef(true);
+
+  useEffect(() => {
+    let ignoreRequest = false;
+
+    async function loadSavedProgression() {
+      try {
+        const response = await fetch("http://127.0.0.1:5050/api/local-data/progression");
+        const savedProgression = await response.json();
+
+        if (!response.ok) {
+          throw new Error(savedProgression.details || savedProgression.error || "Failed to load saved progression");
+        }
+
+        if (ignoreRequest) return;
+
+        setTotalExp(Number(savedProgression.totalExp) || 0);
+        setSongProgress(savedProgression.songProgress || {});
+        setAlbumProgress(savedProgression.albumProgress || {});
+        setArtistProgress(savedProgression.artistProgress || {});
+
+        if (Array.isArray(savedProgression.milestones)) {
+          setMilestones(savedProgression.milestones);
+        } else if (Array.isArray(savedProgression.unlockedMilestones)) {
+          setMilestones((previousMilestones) =>
+            previousMilestones.map((milestone) => ({
+              ...milestone,
+              unlocked: savedProgression.unlockedMilestones.some((savedMilestone) => {
+                if (typeof savedMilestone === "string") return savedMilestone === milestone.id;
+                return savedMilestone?.id === milestone.id;
+              })
+            }))
+          );
+        }
+
+        setProgressionStorageError("");
+      } catch (err) {
+        if (!ignoreRequest) {
+          setProgressionStorageError(err.message);
+        }
+      } finally {
+        if (!ignoreRequest) {
+          setHasLoadedProgression(true);
+        }
+      }
+    }
+
+    loadSavedProgression();
+
+    return () => {
+      ignoreRequest = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedProgression) return;
+
+    if (skipInitialSaveRef.current) {
+      skipInitialSaveRef.current = false;
+      return;
+    }
+
+    const saveTimeout = window.setTimeout(async () => {
+      try {
+        const progressionData = {
+          totalExp,
+          milestones,
+          unlockedMilestones: milestones.filter((milestone) => milestone.unlocked),
+          songProgress,
+          albumProgress,
+          artistProgress
+        };
+
+        const response = await fetch("http://127.0.0.1:5050/api/local-data/progression", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(progressionData)
+        });
+
+        const savedProgression = await response.json();
+
+        if (!response.ok) {
+          throw new Error(savedProgression.details || savedProgression.error || "Failed to save progression");
+        }
+
+        setProgressionStorageError("");
+      } catch (err) {
+        setProgressionStorageError(err.message);
+      }
+    }, 500);
+
+    return () => window.clearTimeout(saveTimeout);
+  }, [
+    hasLoadedProgression,
+    totalExp,
+    milestones,
+    songProgress,
+    albumProgress,
+    artistProgress
+  ]);
 
   function unlockMilestone(milestoneId) {
     setMilestones((previousMilestones) =>
@@ -190,6 +293,8 @@ function ProgressionProvider({ children }) {
       songProgress,
       albumProgress,
       artistProgress,
+      hasLoadedProgression,
+      progressionStorageError,
       addExp,
       calculateSongExp,
       recordSongProgress,
@@ -206,7 +311,9 @@ function ProgressionProvider({ children }) {
       unlockedMilestones,
       songProgress,
       albumProgress,
-      artistProgress
+      artistProgress,
+      hasLoadedProgression,
+      progressionStorageError
     ]
   );
 

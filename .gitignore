@@ -49,6 +49,9 @@ logs/
 *.sqlite3
 *.db
 *.db-journal
+server/src/data/*.json
+!server/src/data/example-*.json
+!server/src/data/.gitkeep
 
 # OS files
 .DS_Store
@@ -75,3 +78,5 @@ coverage/
 # Temporary files
 tmp/
 temp/
+
+# Keep local JSON data private, but allow example files for documentation/testing

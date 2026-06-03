@@ -26,6 +26,16 @@ function getFirstBilledArtistFromSong(song = {}) {
   };
 }
 
+function isDiscographyCacheFresh(cachedDiscography, maxAgeMs = 24 * 60 * 60 * 1000) {
+  if (!cachedDiscography?.cachedAt) return false;
+
+  const cachedAtTime = new Date(cachedDiscography.cachedAt).getTime();
+
+  if (!Number.isFinite(cachedAtTime)) return false;
+
+  return Date.now() - cachedAtTime < maxAgeMs;
+}
+
 function Progression() {
   const progression = useProgression();
   const [artistDiscography, setArtistDiscography] = useState(null);
@@ -137,6 +147,20 @@ function Progression() {
       try {
         setArtistDiscographyError("");
 
+        const cacheResponse = await fetch("http://127.0.0.1:5050/api/local-data/artist-discography-cache");
+        const cacheData = await cacheResponse.json();
+
+        if (cacheResponse.ok) {
+          const cachedDiscography = cacheData[selectedArtist.id];
+
+          if (isDiscographyCacheFresh(cachedDiscography)) {
+            if (!ignoreRequest) {
+              setArtistDiscography(cachedDiscography);
+            }
+            return;
+          }
+        }
+
         const response = await fetch(
           `http://127.0.0.1:5050/api/artists/${selectedArtist.id}/discography?maxAlbums=500&includeTracks=false`
         );
@@ -146,10 +170,42 @@ function Progression() {
           throw new Error(data.details || data.error || "Failed to load artist discography");
         }
 
+        const discographyToCache = {
+          ...data,
+          artistId: selectedArtist.id,
+          artistName: selectedArtist.name,
+          cachedAt: new Date().toISOString()
+        };
+
         if (!ignoreRequest) {
-          setArtistDiscography(data);
+          setArtistDiscography(discographyToCache);
         }
+
+        await fetch("http://127.0.0.1:5050/api/local-data/artist-discography-cache", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...(cacheResponse.ok ? cacheData : {}),
+            [selectedArtist.id]: discographyToCache
+          })
+        });
       } catch (err) {
+        try {
+          const fallbackCacheResponse = await fetch("http://127.0.0.1:5050/api/local-data/artist-discography-cache");
+          const fallbackCacheData = await fallbackCacheResponse.json();
+          const fallbackDiscography = fallbackCacheData[selectedArtist.id];
+
+          if (fallbackCacheResponse.ok && fallbackDiscography) {
+            if (!ignoreRequest) {
+              setArtistDiscography(fallbackDiscography);
+              setArtistDiscographyError(`${err.message}. Showing saved discography cache.`);
+            }
+            return;
+          }
+        } catch {
+          // Keep the original error message if the fallback cache cannot be read.
+        }
+
         if (!ignoreRequest) {
           setArtistDiscography(null);
           setArtistDiscographyError(err.message);

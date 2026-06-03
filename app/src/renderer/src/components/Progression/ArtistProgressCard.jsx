@@ -15,6 +15,11 @@ function getSongFirstBilledArtistId(song = {}) {
   return song.firstBilledArtistId || song.primaryArtistId || song.artistId || getSongFirstBilledArtistName(song);
 }
 
+function getNumberOrFallback(value, fallbackValue = 0) {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : fallbackValue;
+}
+
 function ArtistProgressCard({ artist, onViewDiscography }) {
   const { artistProgress, albumProgress, songProgress } = useProgression();
 
@@ -48,12 +53,17 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
     return trackedAlbumIdsFromSongs.has(albumId) || trackedAlbumIdsFromSongs.has(album.name);
   });
 
-  const totalReleases = Number(artist.totalReleases) || trackedAlbumIdsFromSongs.size || trackedAlbums.length || 0;
-  const completedReleases = Number(artist.completedReleases) || trackedAlbums.filter((album) => Number(album.playCount) > 0).length;
-  const totalTracks = Number(artist.totalTracks) || trackedSongs.length || 0;
-  const listenedTracks = Number(artist.listenedTracks) || (trackedArtist?.songsListened
+  const fallbackTotalReleases = trackedAlbumIdsFromSongs.size || trackedAlbums.length || 0;
+  const fallbackCompletedReleases = trackedAlbums.filter((album) => Number(album.playCount) > 0).length;
+  const fallbackTotalTracks = trackedSongs.length || 0;
+  const fallbackListenedTracks = trackedArtist?.songsListened
     ? Object.keys(trackedArtist.songsListened).length
-    : trackedSongs.filter((song) => Number(song.playCount) > 0).length);
+    : trackedSongs.filter((song) => Number(song.playCount) > 0).length;
+
+  const totalReleases = getNumberOrFallback(artist.totalReleases, fallbackTotalReleases);
+  const completedReleases = getNumberOrFallback(artist.completedReleases, fallbackCompletedReleases);
+  const totalTracks = getNumberOrFallback(artist.totalTracks, fallbackTotalTracks);
+  const listenedTracks = getNumberOrFallback(artist.listenedTracks, fallbackListenedTracks);
 
   const releaseProgress = totalReleases > 0
     ? Math.min((completedReleases / totalReleases) * 100, 100)
