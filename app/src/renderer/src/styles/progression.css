@@ -37,6 +37,37 @@
     white-space: nowrap;
 }
 
+.tracked-artist-heading-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.tracked-artist-heading-row .eyebrow-text {
+    margin: 0;
+}
+
+.tracked-artist-reset-button {
+    padding: 4px 10px;
+    border: 1px solid #2a2a2a;
+    border-radius: 999px;
+    background: #181818;
+    color: #1db954;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.tracked-artist-reset-button:hover:not(:disabled) {
+    border-color: #1db954;
+    background: #202020;
+}
+
+.tracked-artist-reset-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .exp-progress-card {
     padding: 20px;
     background: #181818;
@@ -167,9 +198,13 @@
 }
 
 .discography-progression__grid {
+    max-height: calc((280px + 116px) * 2 + 18px);
+    overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 280px));
     gap: 18px;
+    align-items: start;
+    padding-right: 8px;
 }
 
 .discography-progression__empty {
@@ -190,6 +225,7 @@
 }
 
 .discography-card {
+    width: 280px;
     padding: 0;
     overflow: hidden;
     display: flex;
@@ -211,6 +247,14 @@
 
 .discography-card--complete {
     border-color: #1db954;
+}
+
+.discography-card--locked {
+    border-color: #2a2a2a;
+}
+
+.discography-card--locked:hover {
+    border-color: #555;
 }
 
 .discography-card__image-wrapper {
@@ -238,19 +282,48 @@
 }
 
 .discography-card__body {
-    padding: 14px;
+    padding: 12px;
+}
+
+.discography-card--locked .discography-card__body {
+    color: #777;
+    background: rgba(12, 12, 12, 0.55);
 }
 
 .discography-card__title {
     margin: 0 0 6px;
-    font-size: 1rem;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 0.95rem;
     line-height: 1.25;
 }
 
+.discography-card--locked .discography-card__title {
+    color: #777;
+}
+
 .discography-card__meta {
-    margin: 0 0 12px;
+    margin: 0 0 8px;
     color: #aaa;
-    font-size: 0.85rem;
+    font-size: 0.78rem;
+}
+
+.discography-card--locked .discography-card__body {
+    color: #777;
+    background: rgba(12, 12, 12, 0.55);
+}
+
+.discography-card--locked .discography-card__title {
+    color: #777;
+}
+
+.discography-card__locked-message {
+    margin: 8px 0 0;
+    color: #777;
+    font-size: 0.78rem;
+    font-weight: 700;
 }
 
 .discography-card__progress {
@@ -452,10 +525,19 @@
     background-repeat: no-repeat;
     background-size: cover;
     box-shadow: inset 0 -40px 80px rgba(0, 0, 0, 0.35);
+    padding: 0;
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
 }
 
 .artist-progress-tile--has-image {
     background-color: #111;
+}
+
+.artist-progress-tile--selected {
+    border-color: #1ed760;
+    box-shadow: 0 0 0 2px rgba(30, 215, 96, 0.35), inset 0 -40px 80px rgba(0, 0, 0, 0.35);
 }
 
 .artist-progress-tile-placeholder {
@@ -512,6 +594,9 @@
 }
 
 @media (max-width: 700px) {
+    .tracked-artist-heading-row {
+        flex-wrap: wrap;
+    }
     .progression-section-header {
         flex-direction: column;
     }
@@ -521,6 +606,15 @@
 
     .discography-progression__count {
         white-space: normal;
+    }
+
+    .discography-progression__grid {
+        max-height: calc((160px + 116px) * 2 + 18px);
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+
+    .discography-card {
+        width: 100%;
     }
 
     .artist-progress-card {
@@ -555,6 +649,11 @@
     .progression-discography-loader-panel__artist {
         flex-direction: column;
         text-align: center;
+    }
+
+    .progression-discography-loader-panel__button {
+        width: 100%;
+        min-width: 0;
     }
 }
 
@@ -597,11 +696,6 @@
     text-align: left;
 }
 
-.progression-discography-loader-panel__artist h3 {
-    margin: 0;
-    font-size: 1.4rem;
-}
-
 .progression-discography-loader-panel__image,
 .progression-discography-loader-panel__placeholder {
     width: 96px;
@@ -618,4 +712,13 @@
     color: #1ed760;
     font-size: 2rem;
     font-weight: 800;
+}
+
+.progression-discography-loader-panel__button {
+    min-width: 320px;
+    min-height: 72px;
+    padding: 20px 32px;
+    font-size: 1rem;
+    font-weight: 800;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }

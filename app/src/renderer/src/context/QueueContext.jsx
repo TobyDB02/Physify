@@ -17,6 +17,18 @@ function normaliseQueueTrack(track, fallbackAlbum = {}) {
   const firstBilledArtistName = track.firstBilledArtistName || track.primaryArtistName || getFirstBilledArtistName(artistName);
   const firstBilledArtistId = track.firstBilledArtistId || track.primaryArtistId || track.artistId || fallbackAlbum.artistId || firstBilledArtistName;
 
+  const albumImageUrl = track.albumImageUrl ||
+    track.albumCover ||
+    track.coverImage ||
+    track.imageUrl ||
+    track.images?.[0]?.url ||
+    fallbackAlbum.albumImageUrl ||
+    fallbackAlbum.albumCover ||
+    fallbackAlbum.coverImage ||
+    fallbackAlbum.imageUrl ||
+    fallbackAlbum.images?.[0]?.url ||
+    null;
+
   return {
     id: track.id || track.uri || `${track.title}-${track.trackNumber || "track"}`,
     albumId: track.albumId || fallbackAlbum.id || null,
@@ -27,7 +39,10 @@ function normaliseQueueTrack(track, fallbackAlbum = {}) {
     title: track.title || "Unknown Track",
     artist: firstBilledArtistName,
     album: track.album || track.albumName || fallbackAlbum.title || "Unknown Album",
-    albumCover: track.albumCover || track.coverImage || fallbackAlbum.coverImage || null,
+    albumImageUrl,
+    albumCover: albumImageUrl,
+    coverImage: albumImageUrl,
+    imageUrl: albumImageUrl,
     uri: track.uri || null,
     durationMs: Number(track.durationMs) || Number(track.duration_ms) || (track.durationSeconds ? Number(track.durationSeconds) * 1000 : 60000),
     durationSeconds: Number(track.durationSeconds) || Math.round((Number(track.durationMs) || Number(track.duration_ms) || 60000) / 1000),

@@ -173,6 +173,7 @@ function Progression() {
   const [artistImageLookup, setArtistImageLookup] = useState({});
   const loadingDiscographyKeyRef = useRef("");
   const failedDiscographyRequestsRef = useRef({});
+  const [manualSelectedArtist, setManualSelectedArtist] = useState(null);
 
   const {
     milestones = [],
@@ -253,7 +254,7 @@ function Progression() {
     }) || currentTrackArtist
     : null;
 
-  const selectedFirstBilledArtist = currentFirstBilledArtist || Object.values(firstBilledArtistCounts)
+  const selectedFirstBilledArtist = manualSelectedArtist || currentFirstBilledArtist || Object.values(firstBilledArtistCounts)
     .sort((firstArtist, secondArtist) => {
       const firstSongCount = Object.keys(firstArtist.songsListened || {}).length;
       const secondSongCount = Object.keys(secondArtist.songsListened || {}).length;
@@ -472,6 +473,19 @@ function Progression() {
   ]);
 
   const selectedArtistCacheKey = `${selectedArtist.id || ""}:${selectedArtist.name || ""}`;
+  const hasManualSelectedArtist = Boolean(manualSelectedArtist?.id || manualSelectedArtist?.name);
+  function handleTrackedArtistSelect(artist) {
+    setManualSelectedArtist({
+      id: artist.id,
+      name: artist.name,
+      songsListened: artist.songsListened || {},
+      playCount: artist.playCount || artist.listenedSongs || 0
+    });
+  }
+
+  function handleTrackPlayedArtist() {
+    setManualSelectedArtist(null);
+  }
   const selectedArtistAlreadyUsedToday = fullDiscographyUsage.artistKeys.includes(selectedArtistCacheKey);
   const fullDiscographyLoadsRemaining = Math.max(
     FULL_DISCOGRAPHY_DAILY_LIMIT - fullDiscographyUsage.artistKeys.length,
@@ -523,15 +537,6 @@ function Progression() {
 
     if (loadingDiscographyKeyRef.current === selectedArtistCacheKey) return;
 
-    if (!alreadyUsedToday) {
-      const nextUsage = {
-        date: getTodayUsageKey(),
-        artistKeys: [...latestUsage.artistKeys, selectedArtistCacheKey]
-      };
-      saveFullDiscographyUsage(nextUsage);
-      setFullDiscographyUsage(nextUsage);
-    }
-
     loadingDiscographyKeyRef.current = selectedArtistCacheKey;
     setIsLoadingArtistDiscography(true);
     setArtistDiscographyError("");
@@ -546,6 +551,15 @@ function Progression() {
         const retryAfterSeconds = Number(data.retryAfterSeconds) || 60;
         failedDiscographyRequestsRef.current[selectedArtistCacheKey] = Date.now() + retryAfterSeconds * 1000;
         throw new Error(data.details || data.error || "Failed to load artist discography");
+      }
+
+      if (!alreadyUsedToday) {
+        const nextUsage = {
+          date: getTodayUsageKey(),
+          artistKeys: [...latestUsage.artistKeys, selectedArtistCacheKey]
+        };
+        saveFullDiscographyUsage(nextUsage);
+        setFullDiscographyUsage(nextUsage);
       }
 
       setArtistDiscography(data);
@@ -644,7 +658,17 @@ function Progression() {
       <section className="progression-section">
         <div className="progression-section-header">
           <div>
-            <p className="eyebrow-text">Tracked Artist</p>
+            <div className="tracked-artist-heading-row">
+              <p className="eyebrow-text">Tracked Artist</p>
+              <button
+                className="text-button tracked-artist-reset-button"
+                type="button"
+                onClick={handleTrackPlayedArtist}
+                disabled={!hasManualSelectedArtist}
+              >
+                Track Played
+              </button>
+            </div>
             <h2>{selectedArtist.name}</h2>
           </div>
 
@@ -713,9 +737,11 @@ function Progression() {
         <div className="artist-scroll-pane" aria-label="Tracked artist progress list">
           {artistProgressTiles.length > 0 ? (
             artistProgressTiles.map((artist) => (
-              <article
-                className={`artist-progress-tile${artist.imageUrl ? " artist-progress-tile--has-image" : ""}`}
+              <button
+                className={`artist-progress-tile${artist.imageUrl ? " artist-progress-tile--has-image" : ""}${artist.id === selectedArtistId || artist.name === selectedArtistName ? " artist-progress-tile--selected" : ""}`}
                 key={artist.id}
+                type="button"
+                onClick={() => handleTrackedArtistSelect(artist)}
                 style={artist.imageUrl ? { backgroundImage: `url(${artist.imageUrl})` } : undefined}
                 aria-label={`${artist.name}: ${artist.albumPercentage}% albums listened, ${artist.songPercentage}% songs listened`}
               >
@@ -730,7 +756,7 @@ function Progression() {
                   <span>{artist.listenedAlbums} / {artist.totalAlbums} albums</span>
                   <span>{artist.listenedSongs} / {artist.totalSongs} songs</span>
                 </div>
-              </article>
+              </button>
             ))
           ) : (
             <p className="artist-scroll-empty">No artists have been tracked yet.</p>
@@ -742,6 +768,9 @@ function Progression() {
         <DiscographyProgressionGrid
           releases={realReleases}
           onReleaseSelect={handleReleaseSelect}
+          hasLoadedFullDiscography={hasSelectedSpotifyDiscography}
+          selectedArtistId={selectedArtistId}
+          selectedArtistName={selectedArtistName}
         />
       </section>
 

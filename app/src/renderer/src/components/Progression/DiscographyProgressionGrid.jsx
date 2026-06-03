@@ -11,6 +11,30 @@ function getFirstBilledArtistName(artistName = "") {
     .trim() || "Unknown Artist";
 }
 
+function normaliseArtistName(value = "") {
+  return String(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function releaseMatchesArtist(release = {}, selectedArtistId = "", selectedArtistName = "") {
+  if (!selectedArtistId && !selectedArtistName) return true;
+
+  const selectedName = normaliseArtistName(selectedArtistName);
+  const releaseArtistIds = [
+    release.artistId,
+    release.firstBilledArtistId,
+    release.primaryArtistId
+  ].filter(Boolean);
+  const releaseArtistNames = [
+    release.artistName,
+    release.firstBilledArtistName,
+    release.primaryArtistName,
+    release.artist
+  ].filter(Boolean);
+
+  return releaseArtistIds.includes(selectedArtistId) ||
+    releaseArtistNames.some((artistName) => normaliseArtistName(artistName) === selectedName);
+}
+
 function getSongFirstBilledArtistName(song = {}) {
   return song.firstBilledArtistName || song.primaryArtistName || getFirstBilledArtistName(song.artistName || song.artist);
 }
@@ -65,18 +89,37 @@ function getReleaseProgress(release, albumProgress, songProgress) {
   return Math.min(Math.max(Number(release.progress) || 0, 0), 100);
 }
 
-function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
+function DiscographyProgressionGrid({
+  releases = [],
+  onReleaseSelect,
+  hasLoadedFullDiscography = false,
+  selectedArtistId = "",
+  selectedArtistName = ""
+}) {
   const { albumProgress, songProgress } = useProgression();
 
-  if (!Array.isArray(releases) || releases.length === 0) {
-    return (
-      <section className="discography-progression" aria-label="Discography progression">
-        <div className="discography-progression__empty">
-          <h2>No discography loaded yet</h2>
-          <p>Choose an artist to view your progress through their releases.</p>
-        </div>
-      </section>
-    );
+  const hasSpotifyDiscography = Boolean(hasLoadedFullDiscography) && Array.isArray(releases) && releases.length > 0;
+  const locallyTrackedReleases = Object.values(albumProgress || {}).map((album) => ({
+    ...album,
+    id: album.id || album.albumId || album.name,
+    name: album.name || album.albumName || album.title || "Unknown Release",
+    title: album.title || album.name || album.albumName || "Unknown Release",
+    artistId: album.artistId || album.firstBilledArtistId || album.primaryArtistId || "",
+    artistName: album.artistName || album.firstBilledArtistName || album.primaryArtistName || album.artist || "",
+    firstBilledArtistId: album.firstBilledArtistId || album.artistId || album.primaryArtistId || "",
+    firstBilledArtistName: album.firstBilledArtistName || album.artistName || album.primaryArtistName || album.artist || "",
+    imageUrl: album.imageUrl || album.coverImage || album.albumCover || album.cover || "",
+    coverImage: album.coverImage || album.imageUrl || album.albumCover || album.cover || "",
+    totalTracks: album.totalTracks || album.songs?.length || 0,
+    isLocalOnly: true
+  }));
+  const artistFilteredReleases = (hasSpotifyDiscography ? releases : locallyTrackedReleases).filter((release) => {
+    return releaseMatchesArtist(release, selectedArtistId, selectedArtistName);
+  });
+  const displayedReleases = artistFilteredReleases;
+
+  if (displayedReleases.length === 0) {
+    return null;
   }
 
   return (
@@ -86,15 +129,17 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
           <p className="discography-progression__eyebrow">Discography</p>
           <h2 className="discography-progression__title">Progression Grid</h2>
         </div>
-        <p className="discography-progression__count">{releases.length} releases</p>
+        <p className="discography-progression__count">{displayedReleases.length} releases</p>
       </div>
 
       <div className="discography-progression__grid">
-        {releases.map((release) => {
+        {displayedReleases.map((release) => {
           const progress = getReleaseProgress(release, albumProgress, songProgress);
           const isComplete = progress >= 100;
           const trackedRelease = getTrackedRelease(release, albumProgress);
           const releaseName = release.name || release.title || trackedRelease?.name || "Unknown Release";
+          const releaseImageUrl = release.imageUrl || release.coverImage || release.images?.[0]?.url || "";
+          const shouldLockDetails = !hasSpotifyDiscography || release.isLocalOnly;
           const matchingTrackedSongs = Object.values(songProgress || {}).filter((song) => {
             const sameAlbum = song.albumId === getReleaseId(release) || song.albumName === releaseName;
             const sameFirstBilledArtist = !release.artistId && !release.artistName
@@ -113,15 +158,15 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
             <button
               key={getReleaseId(release) || releaseName}
               type="button"
-              className={`discography-card ${isComplete ? "discography-card--complete" : ""}`}
+              className={`discography-card ${isComplete ? "discography-card--complete" : ""} ${shouldLockDetails ? "discography-card--locked" : ""}`}
               onClick={() => onReleaseSelect?.(release)}
               disabled={!onReleaseSelect}
             >
               <div className="discography-card__image-wrapper">
-                {release.imageUrl ? (
+                {releaseImageUrl ? (
                   <img
                     className="discography-card__image"
-                    src={release.imageUrl}
+                    src={releaseImageUrl}
                     alt={`${releaseName} cover`}
                   />
                 ) : (
@@ -133,31 +178,38 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
 
               <div className="discography-card__body">
                 <h3 className="discography-card__title">{releaseName}</h3>
-                <p className="discography-card__meta">
-                  {release.releaseYear || "Unknown year"}
-                  {release.type ? ` • ${release.type}` : ""}
-                </p>
-                <p className="discography-card__meta">
-                  {listenedTracks} / {totalTracks} songs listened
-                </p>
 
-                <div
-                  className="discography-card__progress"
-                  role="progressbar"
-                  aria-label={`${Math.round(progress)}% listened`}
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow={Math.round(progress)}
-                >
-                  <div
-                    className="discography-card__progress-fill"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
+                {shouldLockDetails ? (
+                  <p className="discography-card__locked-message">Update discography to view</p>
+                ) : (
+                  <>
+                    <p className="discography-card__meta">
+                      {release.releaseYear || "Unknown year"}
+                      {release.type ? ` • ${release.type}` : ""}
+                    </p>
+                    <p className="discography-card__meta">
+                      {listenedTracks} / {totalTracks}
+                    </p>
 
-                <p className="discography-card__status">
-                  {isComplete ? "Complete" : `${Math.round(progress)}% listened`}
-                </p>
+                    <div
+                      className="discography-card__progress"
+                      role="progressbar"
+                      aria-label={`${Math.round(progress)}% listened`}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-valuenow={Math.round(progress)}
+                    >
+                      <div
+                        className="discography-card__progress-fill"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+
+                    <p className="discography-card__status">
+                      {isComplete ? "Complete" : `${Math.round(progress)}% listened`}
+                    </p>
+                  </>
+                )}
               </div>
             </button>
           );

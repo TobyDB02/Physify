@@ -184,6 +184,10 @@ function ProgressionProvider({ children }) {
     songName,
     albumId,
     albumName,
+    albumImageUrl,
+    albumCover,
+    coverImage,
+    imageUrl,
     artistId,
     artistName,
     artistImageUrl,
@@ -201,6 +205,7 @@ function ProgressionProvider({ children }) {
     const safeArtistSpotifyUrl = artistSpotifyUrl || "";
     const safeSongName = songName || "Unknown Track";
     const safeAlbumName = albumName || "Unknown Album";
+    const safeAlbumImageUrl = albumImageUrl || albumCover || coverImage || imageUrl || "";
     const safeDurationSeconds = Number(durationSeconds) || 60;
 
     const baseExp = calculateSongExp(safeDurationSeconds);
@@ -220,6 +225,9 @@ function ProgressionProvider({ children }) {
         firstBilledArtistName,
         albumId: safeAlbumId,
         albumName: safeAlbumName,
+        albumImageUrl: safeAlbumImageUrl || previousProgress[songId]?.albumImageUrl || previousProgress[songId]?.coverImage || "",
+        coverImage: safeAlbumImageUrl || previousProgress[songId]?.coverImage || previousProgress[songId]?.albumImageUrl || "",
+        imageUrl: safeAlbumImageUrl || previousProgress[songId]?.imageUrl || previousProgress[songId]?.albumImageUrl || "",
         playCount: (previousProgress[songId]?.playCount || 0) + 1,
         expEarned: (previousProgress[songId]?.expEarned || 0) + finalExp,
         firstListenedAt: previousProgress[songId]?.firstListenedAt || new Date().toISOString(),
@@ -236,6 +244,9 @@ function ProgressionProvider({ children }) {
         artistName: safeArtistName,
         firstBilledArtistId: safeArtistId,
         firstBilledArtistName,
+        albumImageUrl: safeAlbumImageUrl || previousProgress[safeAlbumId]?.albumImageUrl || previousProgress[safeAlbumId]?.coverImage || "",
+        coverImage: safeAlbumImageUrl || previousProgress[safeAlbumId]?.coverImage || previousProgress[safeAlbumId]?.albumImageUrl || "",
+        imageUrl: safeAlbumImageUrl || previousProgress[safeAlbumId]?.imageUrl || previousProgress[safeAlbumId]?.albumImageUrl || "",
         playCount: (previousProgress[safeAlbumId]?.playCount || 0) + 1,
         expEarned: (previousProgress[safeAlbumId]?.expEarned || 0) + finalExp
       }
@@ -279,9 +290,13 @@ function ProgressionProvider({ children }) {
       songName: track.title || track.name,
       albumId: track.albumId,
       albumName: track.album || track.albumName,
+      albumImageUrl: track.albumImageUrl || track.albumCover || track.coverImage || track.imageUrl || "",
+      albumCover: track.albumCover || track.coverImage || track.albumImageUrl || track.imageUrl || "",
+      coverImage: track.coverImage || track.albumCover || track.albumImageUrl || track.imageUrl || "",
+      imageUrl: track.albumImageUrl || track.albumCover || track.coverImage || track.imageUrl || "",
       artistId: track.firstBilledArtistId || track.primaryArtistId || track.artistId,
       artistName: track.firstBilledArtistName || track.primaryArtistName || track.artist || track.artistName,
-      artistImageUrl: track.artistImageUrl || track.imageUrl || track.artistImages?.[0]?.url || "",
+      artistImageUrl: track.artistImageUrl || track.artistImages?.[0]?.url || "",
       artistSpotifyUrl: track.artistSpotifyUrl || track.spotifyUrl || "",
       durationSeconds: Number(track.durationSeconds) || Math.round((Number(track.durationMs) || 0) / 1000) || 60
     });
