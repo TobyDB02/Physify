@@ -80,19 +80,20 @@ function getRetrySecondsFromMessage(message = "") {
 
 router.get("/saved", async (req, res) => {
   const requestedLimit = Number(req.query.limit) || 20;
+  const safeLimit = Math.min(Math.max(requestedLimit, 1), 50);
   const fetchAll = req.query.all === "true";
   const albums = [];
 
   try {
     if (!fetchAll) {
       const offset = Number(req.query.offset) || 0;
-      const data = await getSavedAlbums(requestedLimit, offset);
+      const data = await getSavedAlbums(safeLimit, offset);
 
       const items = data.items || [];
 
       return res.json({
         total: data.total || items.length,
-        limit: data.limit || requestedLimit,
+        limit: data.limit || safeLimit,
         offset: data.offset || offset,
         albums: items.map((item) => mapSpotifyAlbum(item.album))
       });
@@ -100,7 +101,7 @@ router.get("/saved", async (req, res) => {
 
     let offset = 0;
     let total = 0;
-    const spotifyLimit = Math.min(Math.max(requestedLimit, 1), 50);
+    const spotifyLimit = safeLimit;
 
     do {
       const data = await getSavedAlbums(spotifyLimit, offset);

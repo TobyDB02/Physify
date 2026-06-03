@@ -1,5 +1,4 @@
 import PlayerControls from "./PlayerControls";
-import QueueOverlay from "./QueueOverlay";
 import { usePlayer } from "../../context/PlayerContext.jsx";
 import "../../styles/simplified.css";
 
@@ -31,7 +30,6 @@ function SimplifiedPlayer() {
 
       <div className="simplified-controls-row" aria-label="Simplified playback controls">
         <PlayerControls disabled={!hasLocalTrack} />
-        <QueueOverlay />
       </div>
     </section>
   );

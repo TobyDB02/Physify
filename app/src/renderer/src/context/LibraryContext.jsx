@@ -2,79 +2,74 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 
 const LibraryContext = createContext(null);
 
-const demoAlbums = [
-  {
-    id: "album-001",
-    title: "Demo Album One",
-    artistName: "Demo Artist",
-    genre: "Alternative",
-    coverImage: null,
-    listened: true,
-    completionPercentage: 100,
-    songs: [
-      { id: "song-001", title: "Opening Track", durationSeconds: 214, playCount: 3 },
-      { id: "song-002", title: "Second Track", durationSeconds: 188, playCount: 1 },
-      { id: "song-003", title: "Final Track", durationSeconds: 242, playCount: 0 }
-    ]
-  },
-  {
-    id: "album-002",
-    title: "Unplayed Demo Album",
-    artistName: "Another Artist",
-    genre: "Electronic",
-    coverImage: null,
-    listened: false,
-    completionPercentage: 0,
-    songs: [
-      { id: "song-004", title: "Pulse", durationSeconds: 201, playCount: 0 },
-      { id: "song-005", title: "Signal", durationSeconds: 229, playCount: 0 }
-    ]
-  },
-  {
-    id: "album-003",
-    title: "Half Heard Record",
-    artistName: "Demo Artist",
-    genre: "Alternative",
-    coverImage: null,
-    listened: true,
-    completionPercentage: 50,
-    songs: [
-      { id: "song-006", title: "Part One", durationSeconds: 180, playCount: 2 },
-      { id: "song-007", title: "Part Two", durationSeconds: 193, playCount: 0 }
-    ]
-  }
-];
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim() || "Unknown Artist";
+}
 
-const demoPlaylists = [
-  {
-    id: "playlist-001",
-    name: "Physify Demo Playlist",
-    description: "A placeholder playlist for testing the library skeleton.",
-    totalMinutesListened: 0
-  }
-];
+function normaliseAlbumFromLocalStorage(album = {}) {
+  const title = album.title || album.name || "Unknown Album";
+  const artistName = album.artistName || album.firstBilledArtistName || "Unknown Artist";
+  const firstBilledArtistName = album.firstBilledArtistName || getFirstBilledArtistName(artistName);
+  const firstBilledArtistId = album.firstBilledArtistId || album.artistId || firstBilledArtistName;
 
-const demoArtists = [
-  {
-    id: "artist-001",
-    name: "Demo Artist",
-    followed: true,
-    genres: ["Alternative"],
-    discographyCompletion: 75
-  },
-  {
-    id: "artist-002",
-    name: "Another Artist",
-    followed: false,
-    genres: ["Electronic"],
-    discographyCompletion: 0
-  }
-];
+  return {
+    ...album,
+    id: album.id || album.albumId || album.uri || title,
+    albumId: album.albumId || album.id || album.uri || title,
+    title,
+    name: title,
+    artistName,
+    artistId: album.artistId || firstBilledArtistId,
+    firstBilledArtistId,
+    firstBilledArtistName,
+    genre: album.genre || album.type || "Unknown",
+    coverImage: album.coverImage || album.imageUrl || null,
+    uri: album.uri || (album.id ? `spotify:album:${album.id}` : null),
+    spotifyUrl: album.spotifyUrl || null,
+    releaseDate: album.releaseDate || null,
+    totalTracks: Number(album.totalTracks) || album.songs?.length || 0,
+    listened: Boolean(album.listened),
+    completionPercentage: Number(album.completionPercentage) || 0,
+    songs: album.songs || []
+  };
+}
+
+function buildArtistsFromAlbums(albums = []) {
+  const artistsById = new Map();
+
+  albums.forEach((album) => {
+    const artistId = album.firstBilledArtistId || album.artistId || album.firstBilledArtistName || album.artistName;
+    const artistName = album.firstBilledArtistName || album.artistName || "Unknown Artist";
+
+    if (!artistId) return;
+
+    const existingArtist = artistsById.get(artistId) || {
+      id: artistId,
+      name: artistName,
+      followed: true,
+      genres: [],
+      imageUrl: album.artistImage || null,
+      discographyCompletion: 0,
+      albumIds: []
+    };
+
+    existingArtist.albumIds = Array.from(new Set([...existingArtist.albumIds, album.id]));
+    artistsById.set(artistId, existingArtist);
+  });
+
+  return Array.from(artistsById.values()).map((artist) => ({
+    ...artist,
+    totalAlbums: artist.albumIds.length
+  }));
+}
 
 function LibraryProvider({ children }) {
   const [albums, setAlbums] = useState([]);
-  const [playlists, setPlaylists] = useState(demoPlaylists);
-  const [artists, setArtists] = useState(demoArtists);
+  const [playlists, setPlaylists] = useState([]);
+  const [artists, setArtists] = useState([]);
+  const [localLibraryLastUpdated, setLocalLibraryLastUpdated] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOption, setSortOption] = useState("album-name");
   const [viewMode, setViewMode] = useState("grid");
@@ -85,7 +80,53 @@ function LibraryProvider({ children }) {
   const [libraryError, setLibraryError] = useState("");
   const hasLoadedLibrary = useRef(false);
 
-  async function loadSavedAlbums({ fetchAll = false, limit = 20 } = {}) {
+  async function loadLocalLibrary() {
+    try {
+      const response = await fetch("http://127.0.0.1:5050/api/local-data/library");
+      const savedLibrary = await response.json();
+
+      if (!response.ok) {
+        throw new Error(savedLibrary.details || savedLibrary.error || "Failed to load local library");
+      }
+
+      const localAlbums = Object.values(savedLibrary.albums || {}).map(normaliseAlbumFromLocalStorage);
+      setAlbums(localAlbums);
+      setArtists(buildArtistsFromAlbums(localAlbums));
+      setLocalLibraryLastUpdated(savedLibrary.lastUpdated || null);
+
+      return localAlbums;
+    } catch (err) {
+      setLibraryError(err.message);
+      return [];
+    }
+  }
+
+  async function saveLocalLibrary(nextAlbums) {
+    const normalisedAlbums = nextAlbums.map(normaliseAlbumFromLocalStorage);
+    const albumsById = normalisedAlbums.reduce((albumMap, album) => {
+      albumMap[album.id] = album;
+      return albumMap;
+    }, {});
+
+    const response = await fetch("http://127.0.0.1:5050/api/local-data/library", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        albums: albumsById
+      })
+    });
+
+    const savedLibrary = await response.json();
+
+    if (!response.ok) {
+      throw new Error(savedLibrary.details || savedLibrary.error || "Failed to save local library");
+    }
+
+    setLocalLibraryLastUpdated(savedLibrary.lastUpdated || null);
+    return savedLibrary;
+  }
+
+  async function loadSavedAlbums({ fetchAll = false, limit = 20, saveToLocal = false } = {}) {
     if (libraryLoading) return;
     setLibraryLoading(true);
     setLibraryError("");
@@ -104,28 +145,31 @@ function LibraryProvider({ children }) {
       }
 
       const data = await response.json();
-      setAlbums(data.albums || []);
+      const spotifyAlbums = (data.albums || []).map(normaliseAlbumFromLocalStorage);
+      setAlbums(spotifyAlbums);
+      setArtists(buildArtistsFromAlbums(spotifyAlbums));
+
+      if (saveToLocal) {
+        await saveLocalLibrary(spotifyAlbums);
+      }
     } catch (err) {
       setLibraryError(err.message);
-      setAlbums((previousAlbums) => previousAlbums.length > 0 ? previousAlbums : demoAlbums);
+      const localAlbums = await loadLocalLibrary();
+      setAlbums((previousAlbums) => previousAlbums.length > 0 ? previousAlbums : localAlbums);
     } finally {
       setLibraryLoading(false);
     }
   }
 
   function loadFullLibrary() {
-    return loadSavedAlbums({ fetchAll: true, limit: 50 });
-  }
-
-  function loadPreviewLibrary() {
-    return loadSavedAlbums({ fetchAll: false, limit: 20 });
+    return loadSavedAlbums({ fetchAll: true, limit: 50, saveToLocal: true });
   }
 
   useEffect(() => {
     if (hasLoadedLibrary.current) return;
 
     hasLoadedLibrary.current = true;
-    loadPreviewLibrary();
+    loadLocalLibrary();
   }, []);
 
   const filteredAlbums = useMemo(() => {
@@ -213,9 +257,11 @@ function LibraryProvider({ children }) {
       showArtistNames,
       libraryLoading,
       libraryError,
+      localLibraryLastUpdated,
+      loadLocalLibrary,
+      saveLocalLibrary,
       loadSavedAlbums,
       loadFullLibrary,
-      loadPreviewLibrary,
       setAlbums,
       setPlaylists,
       setArtists,
@@ -242,7 +288,8 @@ function LibraryProvider({ children }) {
       showAlbumNames,
       showArtistNames,
       libraryLoading,
-      libraryError
+      libraryError,
+      localLibraryLastUpdated
     ]
   );
 

@@ -1,50 +1,26 @@
 import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/progression.css";
 
-function getFirstNumber(...values) {
-  const foundValue = values.find((value) => Number.isFinite(Number(value)));
-  return foundValue === undefined ? null : Number(foundValue);
+const BASE_EXP_TO_LEVEL = 100;
+
+function getLevelFromTotalExp(totalExp) {
+  return Math.floor((Number(totalExp) || 0) / BASE_EXP_TO_LEVEL) + 1;
 }
 
-function ExpBar({ currentExp, maxExp, level }) {
+function getCurrentLevelExp(totalExp) {
+  return (Number(totalExp) || 0) % BASE_EXP_TO_LEVEL;
+}
+
+function ExpBar() {
   const progression = useProgression();
 
-  const realLevel = getFirstNumber(
-    level,
-    progression.level,
-    progression.currentLevel,
-    progression.userLevel,
-    progression.progressionStats?.level,
-    progression.calculatedProgression?.level
-  ) || 1;
-
-  const realMaxExp = getFirstNumber(
-    maxExp,
-    progression.maxExp,
-    progression.expToNextLevel,
-    progression.nextLevelExp,
-    progression.progressionStats?.maxExp,
-    progression.progressionStats?.expToNextLevel,
-    progression.calculatedProgression?.maxExp,
-    progression.calculatedProgression?.expToNextLevel
-  ) || 100;
-
-  const realCurrentExp = getFirstNumber(
-    currentExp,
-    progression.currentExp,
-    progression.levelExp,
-    progression.expInCurrentLevel,
-    progression.progressionStats?.currentExp,
-    progression.progressionStats?.levelExp,
-    progression.calculatedProgression?.currentExp,
-    progression.calculatedProgression?.levelExp,
-    progression.totalExp,
-    progression.progressionStats?.totalExp,
-    progression.calculatedProgression?.totalExp
-  ) || 0;
+  const totalExp = Number(progression.totalExp) || 0;
+  const realLevel = getLevelFromTotalExp(totalExp);
+  const realMaxExp = BASE_EXP_TO_LEVEL;
+  const realCurrentExp = getCurrentLevelExp(totalExp);
 
   const numericCurrentExp = Number(realCurrentExp) || 0;
-  const numericMaxExp = Number(realMaxExp) > 0 ? Number(realMaxExp) : 100;
+  const numericMaxExp = Number(realMaxExp) > 0 ? Number(realMaxExp) : BASE_EXP_TO_LEVEL;
   const clampedCurrentExp = Math.min(Math.max(numericCurrentExp, 0), numericMaxExp);
   const percentage = Math.min(Math.max((clampedCurrentExp / numericMaxExp) * 100, 0), 100);
   const roundedPercentage = Math.round(percentage);

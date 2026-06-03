@@ -60,7 +60,8 @@ function SearchResults({
                   ...artist,
                   name: artist.name || "Unknown Artist",
                   genres: artist.genres || [],
-                  imageUrl: artist.imageUrl || null,
+                  imageUrl: artist.imageUrl || artist.artistImageUrl || artist.images?.[0]?.url || artist.images?.[1]?.url || null,
+                  artistImageUrl: artist.artistImageUrl || artist.imageUrl || artist.images?.[0]?.url || artist.images?.[1]?.url || null,
                   discographyCompletion: artist.discographyCompletion || 0,
                   isFollowed: artist.isFollowed || false
                 }}

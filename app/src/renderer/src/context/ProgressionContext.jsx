@@ -44,7 +44,8 @@ function calculateCurrentLevelExp(totalExp) {
 }
 
 function calculateSongExp(durationSeconds) {
-  return Math.floor(durationSeconds / 60);
+  const safeDurationSeconds = Number(durationSeconds) || 60;
+  return Math.max(1, Math.floor(safeDurationSeconds / 60));
 }
 
 function ProgressionProvider({ children }) {
@@ -72,8 +73,14 @@ function ProgressionProvider({ children }) {
 
         if (ignoreRequest) return;
 
-        setTotalExp(Number(savedProgression.totalExp) || 0);
-        setSongProgress(savedProgression.songProgress || {});
+        const savedSongProgress = savedProgression.songProgress || {};
+        const derivedTotalExp = Object.values(savedSongProgress).reduce((total, song) => {
+          return total + (Number(song.expEarned) || 0);
+        }, 0);
+        const savedTotalExp = Number(savedProgression.totalExp) || 0;
+
+        setTotalExp(savedTotalExp > 0 ? savedTotalExp : derivedTotalExp);
+        setSongProgress(savedSongProgress);
         setAlbumProgress(savedProgression.albumProgress || {});
         setArtistProgress(savedProgression.artistProgress || {});
 
@@ -179,6 +186,8 @@ function ProgressionProvider({ children }) {
     albumName,
     artistId,
     artistName,
+    artistImageUrl,
+    artistSpotifyUrl,
     durationSeconds = 0
   }) {
     if (!songId) return 0;
@@ -188,13 +197,15 @@ function ProgressionProvider({ children }) {
     const firstBilledArtistName = getFirstBilledArtistName(safeArtistName);
     const firstBilledArtistId = getFirstBilledArtistId({ artistId, artistName: safeArtistName });
     const safeArtistId = firstBilledArtistId || "unknown-artist";
+    const safeArtistImageUrl = artistImageUrl || "";
+    const safeArtistSpotifyUrl = artistSpotifyUrl || "";
     const safeSongName = songName || "Unknown Track";
     const safeAlbumName = albumName || "Unknown Album";
     const safeDurationSeconds = Number(durationSeconds) || 60;
 
     const baseExp = calculateSongExp(safeDurationSeconds);
     const hasListenedBefore = Boolean(songProgress[songId]);
-    const finalExp = hasListenedBefore ? baseExp : baseExp * 2;
+    const finalExp = Math.max(1, hasListenedBefore ? baseExp : baseExp * 2);
 
     addExp(finalExp);
 
@@ -236,11 +247,16 @@ function ProgressionProvider({ children }) {
         id: safeArtistId,
         name: safeArtistName,
         firstBilledArtistName,
+        artistImageUrl: safeArtistImageUrl || previousProgress[safeArtistId]?.artistImageUrl || "",
+        imageUrl: safeArtistImageUrl || previousProgress[safeArtistId]?.imageUrl || "",
+        spotifyUrl: safeArtistSpotifyUrl || previousProgress[safeArtistId]?.spotifyUrl || "",
         songsListened: {
           ...(previousProgress[safeArtistId]?.songsListened || {}),
           [songId]: true
         },
-        expEarned: (previousProgress[safeArtistId]?.expEarned || 0) + finalExp
+        expEarned: (previousProgress[safeArtistId]?.expEarned || 0) + finalExp,
+        firstListenedAt: previousProgress[safeArtistId]?.firstListenedAt || new Date().toISOString(),
+        lastListenedAt: new Date().toISOString()
       }
     }));
 
@@ -265,6 +281,8 @@ function ProgressionProvider({ children }) {
       albumName: track.album || track.albumName,
       artistId: track.firstBilledArtistId || track.primaryArtistId || track.artistId,
       artistName: track.firstBilledArtistName || track.primaryArtistName || track.artist || track.artistName,
+      artistImageUrl: track.artistImageUrl || track.imageUrl || track.artistImages?.[0]?.url || "",
+      artistSpotifyUrl: track.artistSpotifyUrl || track.spotifyUrl || "",
       durationSeconds: Number(track.durationSeconds) || Math.round((Number(track.durationMs) || 0) / 1000) || 60
     });
   }

@@ -3,7 +3,7 @@ import "../styles/simplified.css";
 
 function SimplifiedView() {
   return (
-    <main className="page simplified-page">
+    <main className="page simplified-page simplified-page--hide-queue">
       <section className="page-header">
         <p className="eyebrow-text">Minimal playback mode</p>
         <h1>Simplified View</h1>

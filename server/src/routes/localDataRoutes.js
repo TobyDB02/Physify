@@ -1,5 +1,3 @@
-
-
 const express = require("express");
 const {
   readProgression,
@@ -104,12 +102,64 @@ router.get("/artist-discography-cache", async (req, res) => {
   }
 });
 
+
 router.put("/artist-discography-cache", async (req, res) => {
   try {
     const savedArtistDiscographyCache = await writeArtistDiscographyCache(req.body || {});
     return res.json(savedArtistDiscographyCache);
   } catch (err) {
     return sendRouteError(res, "Failed to save artist discography cache", err);
+  }
+});
+
+router.patch("/artist-discography-cache/artist-image", async (req, res) => {
+  try {
+    const {
+      artistId,
+      artistName,
+      artistImageUrl,
+      imageUrl,
+      spotifyUrl
+    } = req.body || {};
+
+    const resolvedArtistName = artistName || artistId;
+    const resolvedArtistId = artistId || resolvedArtistName;
+    const resolvedImageUrl = artistImageUrl || imageUrl;
+
+    if (!resolvedArtistId || !resolvedArtistName) {
+      return res.status(400).json({
+        error: "Artist ID or artist name is required"
+      });
+    }
+
+    if (!resolvedImageUrl) {
+      return res.status(400).json({
+        error: "Artist image URL is required"
+      });
+    }
+
+    const currentCache = await readArtistDiscographyCache();
+    const existingEntry = currentCache[resolvedArtistId] || currentCache[resolvedArtistName] || {};
+
+    const updatedEntry = {
+      ...existingEntry,
+      artistId: existingEntry.artistId || resolvedArtistId,
+      artistName: existingEntry.artistName || resolvedArtistName,
+      artistImageUrl: resolvedImageUrl,
+      imageUrl: resolvedImageUrl,
+      spotifyUrl: spotifyUrl || existingEntry.spotifyUrl || null,
+      imageCachedAt: new Date().toISOString()
+    };
+
+    const savedArtistDiscographyCache = await writeArtistDiscographyCache({
+      ...currentCache,
+      [resolvedArtistId]: updatedEntry,
+      [resolvedArtistName]: updatedEntry
+    });
+
+    return res.json(savedArtistDiscographyCache);
+  } catch (err) {
+    return sendRouteError(res, "Failed to save artist image metadata", err);
   }
 });
 

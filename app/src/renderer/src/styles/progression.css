@@ -1,8 +1,10 @@
 .progression-page {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 28px;
 }
+
 
 .progression-section {
     padding: 24px;
@@ -26,6 +28,13 @@
 .progression-section-header p {
     margin: 6px 0 0;
     color: #aaa;
+}
+
+.progression-limit-note {
+    color: #ddd;
+    font-size: 0.9rem;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .exp-progress-card {
@@ -271,7 +280,7 @@
     display: grid;
     grid-template-columns: 180px 1fr;
     gap: 24px;
-    align-items: stretch;
+    align-items: start;
     background: #121212;
     border: 1px solid #252525;
     border-radius: 18px;
@@ -292,9 +301,11 @@
 }
 
 .artist-progress-card__image-wrapper {
-    width: 100%;
+    width: 180px;
+    height: 180px;
     min-height: 180px;
     overflow: hidden;
+    align-self: start;
     background: #242424;
     border-radius: 18px;
 }
@@ -418,6 +429,88 @@
     background: #5ee687;
 }
 
+.artist-scroll-pane {
+    max-height: 320px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 16px;
+    padding: 16px;
+    background: #101010;
+    border: 1px solid #242424;
+    border-radius: 18px;
+}
+
+.artist-progress-tile {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 1px solid #2a2a2a;
+    border-radius: 16px;
+    background-color: #1a1a1a;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    box-shadow: inset 0 -40px 80px rgba(0, 0, 0, 0.35);
+}
+
+.artist-progress-tile--has-image {
+    background-color: #111;
+}
+
+.artist-progress-tile-placeholder {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: #1ed760;
+    font-size: 2.4rem;
+    font-weight: 800;
+    background: #222;
+}
+
+.artist-progress-tile-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 12px;
+    opacity: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.92));
+    backdrop-filter: blur(1px);
+    transition: opacity 0.2s ease;
+}
+
+.artist-progress-tile:hover .artist-progress-tile-overlay,
+.artist-progress-tile:focus-within .artist-progress-tile-overlay {
+    opacity: 1;
+}
+
+.artist-progress-tile:hover,
+.artist-progress-tile:focus-within {
+    border-color: #1ed760;
+}
+
+.artist-progress-tile-overlay h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.artist-progress-tile-overlay p,
+.artist-progress-tile-overlay span,
+.artist-scroll-empty {
+    margin: 0;
+    color: #d7d7d7;
+    font-size: 0.85rem;
+}
+
+.artist-progress-tile-overlay span {
+    color: #1ed760;
+    font-weight: 700;
+}
+
 @media (max-width: 700px) {
     .progression-section-header {
         flex-direction: column;
@@ -435,11 +528,33 @@
     }
 
     .artist-progress-card__image-wrapper {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
         max-height: 260px;
     }
 
     .artist-progress-card__stats {
         grid-template-columns: 1fr;
+    }
+
+    .artist-scroll-pane {
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        max-height: 280px;
+        padding: 12px;
+    }
+
+    .progression-limit-note {
+        white-space: normal;
+    }
+
+    .progression-discography-loader-panel {
+        min-height: 220px;
+    }
+
+    .progression-discography-loader-panel__artist {
+        flex-direction: column;
+        text-align: center;
     }
 }
 
@@ -449,7 +564,12 @@
         grid-template-columns: 140px 1fr;
     }
 
-    .artist-progress-card__image-wrapper,
+    .artist-progress-card__image-wrapper {
+        width: 140px;
+        height: 140px;
+        min-height: 140px;
+    }
+
     .artist-progress-card__placeholder {
         min-height: 140px;
     }
@@ -457,4 +577,45 @@
     .artist-progress-card__stats {
         grid-template-columns: 1fr;
     }
+}
+.progression-discography-loader-panel {
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    background: #101010;
+    border: 1px solid #252525;
+    border-radius: 18px;
+}
+
+.progression-discography-loader-panel__artist {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    text-align: left;
+}
+
+.progression-discography-loader-panel__artist h3 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.progression-discography-loader-panel__image,
+.progression-discography-loader-panel__placeholder {
+    width: 96px;
+    height: 96px;
+    flex-shrink: 0;
+    border-radius: 16px;
+    object-fit: cover;
+    background: #242424;
+}
+
+.progression-discography-loader-panel__placeholder {
+    display: grid;
+    place-items: center;
+    color: #1ed760;
+    font-size: 2rem;
+    font-weight: 800;
 }

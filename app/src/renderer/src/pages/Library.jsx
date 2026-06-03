@@ -18,7 +18,6 @@ function Library() {
     libraryLoading,
     libraryError,
     loadFullLibrary,
-    loadPreviewLibrary,
     showAlbumNames,
     showArtistNames,
     updateSearchQuery,
@@ -193,15 +192,6 @@ function Library() {
 
       <section className="library-load-actions" aria-label="Spotify library loading options">
         <button
-          className="secondary-button"
-          type="button"
-          onClick={() => handleLibraryUpdate(loadPreviewLibrary)}
-          disabled={libraryLoading || isRateLimitError || isLibraryCooldownActive}
-        >
-          Load Preview
-        </button>
-
-        <button
           className="primary-button"
           type="button"
           onClick={() => handleLibraryUpdate(loadFullLibrary)}
@@ -270,32 +260,9 @@ function Library() {
         </label>
       </section>
 
-      <section className="feature-grid" aria-label="Library view modes">
-        <article className="feature-card">
-          <h3>Current View</h3>
-          <p>{viewMode.replace("-", " ")}</p>
-        </article>
-
-        <article className="feature-card">
-          <h3>Albums Found</h3>
-          <p>{libraryFilterAlbums.length} albums match your filters.</p>
-        </article>
-
-        <article className="feature-card">
-          <h3>Sorting</h3>
-          <p>{sortOption.replace("-", " ")}</p>
-        </article>
-
-        {viewMode === "grid" && (
-          <article className="feature-card">
-            <h3>Layout</h3>
-            <p>{albumsPerRow} albums per row.</p>
-          </article>
-        )}
-      </section>
 
       <section className="library-placeholder-section">
-        <h2>Albums</h2>
+        <h2>Albums - {libraryFilterAlbums.length}</h2>
 
         {viewMode === "cover-flow" ? (
           <CoverFlow albums={libraryFilterAlbums} />

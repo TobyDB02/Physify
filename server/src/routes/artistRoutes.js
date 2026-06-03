@@ -1,7 +1,9 @@
 const express = require("express");
 const {
-  getAllArtistAlbums,
-  getAlbumTracks
+  getArtistAlbums,
+  getAlbumTracks,
+  getArtistById,
+  searchSpotify
 } = require("../services/spotifyApiService");
 const {
   readArtistDiscographyCache,
@@ -12,6 +14,73 @@ const router = express.Router();
 
 function getFirstBilledArtist(artists = []) {
   return artists?.[0] || null;
+}
+
+function looksLikeSpotifyId(value = "") {
+  return /^[A-Za-z0-9]{22}$/.test(String(value));
+}
+
+function normaliseArtistNameForMatching(name = "") {
+  return String(name)
+    .toLowerCase()
+    .replace(/\$/g, "s")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function getSpotifyArtistResults(searchResponse = {}) {
+  const artistResults = searchResponse.artists?.items ||
+    searchResponse.results?.artists?.items ||
+    searchResponse.artists ||
+    searchResponse.results?.artists ||
+    [];
+
+  return Array.isArray(artistResults) ? artistResults : [];
+}
+
+async function resolveArtistIdFromInput(artistInput, cache = {}) {
+  const decodedArtistInput = decodeURIComponent(String(artistInput || "").trim());
+
+  if (!decodedArtistInput) {
+    throw new Error("Artist ID is required");
+  }
+
+  if (looksLikeSpotifyId(decodedArtistInput)) {
+    return {
+      artistId: decodedArtistInput,
+      artistName: null,
+      originalArtistInput: decodedArtistInput
+    };
+  }
+
+  const cachedEntry = cache[decodedArtistInput] || Object.values(cache).find((cacheEntry) => {
+    return cacheEntry?.artistName === decodedArtistInput;
+  });
+
+  if (cachedEntry?.artistId && looksLikeSpotifyId(cachedEntry.artistId)) {
+    return {
+      artistId: cachedEntry.artistId,
+      artistName: cachedEntry.artistName || decodedArtistInput,
+      originalArtistInput: decodedArtistInput
+    };
+  }
+
+  const searchResponse = await searchSpotify(decodedArtistInput, "artist", 10);
+  const artistResults = getSpotifyArtistResults(searchResponse);
+  const normalisedInput = normaliseArtistNameForMatching(decodedArtistInput);
+  const resolvedArtist = artistResults.find((artist) => {
+    return normaliseArtistNameForMatching(artist?.name) === normalisedInput;
+  });
+
+  if (!resolvedArtist?.id) {
+    throw new Error(`Could not resolve an exact Spotify artist ID for ${decodedArtistInput}`);
+  }
+
+  return {
+    artistId: resolvedArtist.id,
+    artistName: resolvedArtist.name || decodedArtistInput,
+    originalArtistInput: decodedArtistInput
+  };
 }
 
 function isLocalPacingError(message = "") {
@@ -105,6 +174,47 @@ function removeDuplicateAlbums(albums = []) {
   return Array.from(albumsByNameAndYear.values());
 }
 
+async function getCompleteArtistAlbums(artistId) {
+  const limit = 5;
+  const delayBetweenRequestsMs = 5 * 1000;
+  const maxSpotifyOffset = 1000;
+  let offset = 0;
+  let total = null;
+  let albums = [];
+
+  while (total === null || offset < total) {
+    if (offset > maxSpotifyOffset) break;
+
+    console.log(`[artistRoutes] Requesting artist albums: artistId=${artistId}, limit=${limit}, offset=${offset}`);
+    const response = await getArtistAlbums(artistId, limit, offset);
+    const items = response?.items || [];
+
+    if (total === null) {
+      total = Number(response?.total) || items.length;
+    }
+
+    albums = albums.concat(items);
+
+    if (items.length < limit) break;
+
+    offset += limit;
+    if (offset > maxSpotifyOffset) break;
+
+    await new Promise((resolve) => setTimeout(resolve, delayBetweenRequestsMs));
+  }
+
+  return {
+    items: albums,
+    total: total ?? albums.length,
+    fetchedTotal: albums.length,
+    spotifyReportedTotal: total ?? albums.length,
+    limit,
+    delayBetweenRequestsMs,
+    offset: 0,
+    reachedSpotifyOffsetLimit: Number(total) > albums.length
+  };
+}
+
 function isCacheFresh(cachedDiscography, maxAgeMs = 24 * 60 * 60 * 1000) {
   if (!cachedDiscography?.cachedAt) return false;
 
@@ -115,32 +225,64 @@ function isCacheFresh(cachedDiscography, maxAgeMs = 24 * 60 * 60 * 1000) {
   return Date.now() - cachedAtTime < maxAgeMs;
 }
 
+function hasArtistMetadata(cachedDiscography) {
+  return Boolean(
+    cachedDiscography?.artistName &&
+    (cachedDiscography?.artistImageUrl || cachedDiscography?.imageUrl)
+  );
+}
+
+function hasDiscographyTotals(cachedDiscography) {
+  return Boolean(
+    Number.isFinite(Number(cachedDiscography?.totalAlbums)) &&
+    Number.isFinite(Number(cachedDiscography?.totalSongs)) &&
+    Array.isArray(cachedDiscography?.releases)
+  );
+}
+
+function isUsableCachedDiscography(cachedDiscography) {
+  return Boolean(
+    isCacheFresh(cachedDiscography) &&
+    hasArtistMetadata(cachedDiscography) &&
+    hasDiscographyTotals(cachedDiscography)
+  );
+}
+
 function getCacheKey({ artistId, maxAlbums, includeTracks }) {
   return `${artistId}:${maxAlbums}:${includeTracks ? "with-tracks" : "metadata-only"}`;
 }
 
 router.get("/:artistId/discography", async (req, res) => {
   try {
-    const { artistId } = req.params;
-    const maxAlbums = Number(req.query.maxAlbums) || 500;
-    const includeTracks = req.query.includeTracks !== "false";
+    const artistInput = req.params.artistId;
+    const includeTracks = req.query.includeTracks === "true";
 
-    if (!artistId) {
+    if (!artistInput) {
       return res.status(400).json({ error: "Artist ID is required" });
     }
 
-    const cacheKey = getCacheKey({ artistId, maxAlbums, includeTracks });
     const cache = await readArtistDiscographyCache();
-    const cachedDiscography = cache[cacheKey] || cache[artistId];
+    const resolvedArtist = await resolveArtistIdFromInput(artistInput, cache);
+    const artistId = resolvedArtist.artistId;
+    console.log(`[artistRoutes] Fetching discography for ${resolvedArtist.artistName || resolvedArtist.originalArtistInput} using Spotify artist ID ${artistId}. includeTracks=${includeTracks}`);
+    const artistInputName = resolvedArtist.artistName || resolvedArtist.originalArtistInput;
+    const cacheKey = getCacheKey({ artistId, maxAlbums: "all", includeTracks });
+    const cachedDiscography = cache[cacheKey] || cache[artistId] || cache[artistInputName] || cache[resolvedArtist.originalArtistInput];
 
-    if (isCacheFresh(cachedDiscography)) {
+    if (cachedDiscography && !isUsableCachedDiscography(cachedDiscography)) {
+      console.log(`[artistRoutes] Cache entry found for ${artistInputName}, but it is missing fresh metadata/totals. Refreshing from Spotify.`);
+    }
+
+    if (isUsableCachedDiscography(cachedDiscography)) {
       return res.json({
         ...cachedDiscography,
         cacheStatus: "fresh"
       });
     }
 
-    const albumsResponse = await getAllArtistAlbums(artistId, maxAlbums);
+    const artistResponse = await getArtistById(artistId);
+    const albumsResponse = await getCompleteArtistAlbums(artistId);
+
     const uniqueAlbums = removeDuplicateAlbums(albumsResponse.items || []);
 
     const releases = await Promise.all(
@@ -175,19 +317,35 @@ router.get("/:artistId/discography", async (req, res) => {
     const totalAlbums = releases.length;
     const totalSongs = releases.reduce((total, release) => total + (Number(release.totalTracks) || 0), 0);
 
+    const artistImageUrl = artistResponse?.images?.[0]?.url || artistResponse?.images?.[1]?.url || artistResponse?.images?.[2]?.url || null;
+    const artistName = artistResponse?.name || releases?.[0]?.firstBilledArtistName || releases?.[0]?.artistName || null;
+
     const discography = {
       artistId,
+      requestedArtist: resolvedArtist.originalArtistInput,
+      artistName,
+      artistImageUrl,
+      imageUrl: artistImageUrl,
+      spotifyUrl: artistResponse?.external_urls?.spotify || null,
       totalAlbums,
       totalSongs,
+      totalTracks: totalSongs,
+      spotifyReportedTotalAlbums: albumsResponse.spotifyReportedTotal ?? totalAlbums,
+      fetchedTotalAlbums: albumsResponse.fetchedTotal ?? totalAlbums,
+      reachedSpotifyOffsetLimit: Boolean(albumsResponse.reachedSpotifyOffsetLimit),
       releases,
       cachedAt: new Date().toISOString(),
-      cacheStatus: "refreshed"
+      cacheStatus: "refreshed",
+      updatedAt: new Date().toISOString()
     };
 
     await writeArtistDiscographyCache({
       ...cache,
       [artistId]: discography,
-      [cacheKey]: discography
+      [cacheKey]: discography,
+      ...(artistName ? { [artistName]: discography } : {}),
+      ...(artistInputName ? { [artistInputName]: discography } : {}),
+      ...(resolvedArtist.originalArtistInput ? { [resolvedArtist.originalArtistInput]: discography } : {})
     });
 
     return res.json(discography);
@@ -196,9 +354,19 @@ router.get("/:artistId/discography", async (req, res) => {
 
     try {
       const fallbackCache = await readArtistDiscographyCache();
-      const fallbackDiscography = fallbackCache[req.params.artistId];
+      const fallbackCacheKey = getCacheKey({
+        artistId: req.params.artistId,
+        maxAlbums: "all",
+        includeTracks: req.query.includeTracks === "true"
+      });
+      const decodedFallbackArtist = decodeURIComponent(req.params.artistId || "");
+      const fallbackDiscography = fallbackCache[fallbackCacheKey] || fallbackCache[req.params.artistId] || fallbackCache[decodedFallbackArtist];
 
-      if (fallbackDiscography) {
+      if (fallbackDiscography && !hasDiscographyTotals(fallbackDiscography)) {
+        console.log(`[artistRoutes] Ignoring stale image-only cache for ${decodedFallbackArtist || req.params.artistId}. Original error: ${err.message}`);
+      }
+
+      if (hasDiscographyTotals(fallbackDiscography)) {
         return res.json({
           ...fallbackDiscography,
           cacheStatus: "stale",
@@ -212,7 +380,8 @@ router.get("/:artistId/discography", async (req, res) => {
     return res.status(statusCode).json({
       error: "Failed to fetch artist discography",
       details: err.message,
-      retryAfterSeconds: getRetrySecondsFromMessage(err.message)
+      retryAfterSeconds: getRetrySecondsFromMessage(err.message),
+      note: "No usable cached discography totals were available. Check the backend console for the exact Spotify request step."
     });
   }
 });

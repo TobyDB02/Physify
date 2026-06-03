@@ -1,16 +1,56 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLibrary } from "../context/LibraryContext.jsx";
+import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/library.css";
 import "../styles/artistDiscography.css";
 
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim();
+}
+
+function getArtistImageUrl(artist = {}) {
+  return artist.imageUrl ||
+    artist.artistImageUrl ||
+    artist.images?.[0]?.url ||
+    artist.images?.[1]?.url ||
+    "";
+}
+
 function ArtistDiscography() {
   const { artists, albums } = useLibrary();
+  const { currentTrack } = usePlayer();
   const [selectedArtistId, setSelectedArtistId] = useState(artists[0]?.id || "");
   const [searchQuery, setSearchQuery] = useState("");
   const [listenFilter, setListenFilter] = useState("all");
   const [releaseTypeFilter, setReleaseTypeFilter] = useState("all");
 
+  const currentlyPlayingArtistName = getFirstBilledArtistName(
+    currentTrack?.firstBilledArtistName || currentTrack?.primaryArtistName || currentTrack?.artist || currentTrack?.artistName
+  );
+
+  useEffect(() => {
+    if (!currentlyPlayingArtistName || artists.length === 0) return;
+
+    const matchingArtist = artists.find((artist) => {
+      return artist.name === currentlyPlayingArtistName ||
+        artist.id === currentTrack?.firstBilledArtistId ||
+        artist.id === currentTrack?.artistId;
+    });
+
+    if (matchingArtist) {
+      setSelectedArtistId(matchingArtist.id);
+    }
+  }, [artists, currentlyPlayingArtistName, currentTrack?.firstBilledArtistId, currentTrack?.artistId]);
+
+  useEffect(() => {
+    if (selectedArtistId || artists.length === 0) return;
+    setSelectedArtistId(artists[0].id);
+  }, [artists, selectedArtistId]);
+
   const selectedArtist = artists.find((artist) => artist.id === selectedArtistId) || null;
+  const selectedArtistImageUrl = getArtistImageUrl(selectedArtist);
 
   const artistAlbums = useMemo(() => {
     if (!selectedArtist) return [];
@@ -18,26 +58,34 @@ function ArtistDiscography() {
     const normalisedQuery = searchQuery.trim().toLowerCase();
 
     return albums.filter((album) => {
-      const matchesArtist = album.artistName === selectedArtist.name;
+      const albumArtistId = album.firstBilledArtistId || album.artistId;
+      const albumArtistName = album.firstBilledArtistName || album.artistName;
+      const matchesArtist = albumArtistId === selectedArtist.id || albumArtistName === selectedArtist.name;
       const matchesSearch =
         !normalisedQuery ||
-        album.title.toLowerCase().includes(normalisedQuery) ||
-        album.songs.some((song) => song.title.toLowerCase().includes(normalisedQuery));
+        (album.title || "").toLowerCase().includes(normalisedQuery) ||
+        (album.songs || []).some((song) => (song.title || "").toLowerCase().includes(normalisedQuery));
       const matchesListenFilter =
         listenFilter === "all" ||
         (listenFilter === "listened" && album.listened) ||
         (listenFilter === "unlistened" && !album.listened);
+      const albumType = String(album.type || album.albumType || album.album_group || "album").toLowerCase();
+      const matchesReleaseType =
+        releaseTypeFilter === "all" ||
+        (releaseTypeFilter === "albums" && albumType === "album") ||
+        (releaseTypeFilter === "eps" && (albumType === "ep" || albumType === "single" && Number(album.totalTracks) > 3)) ||
+        (releaseTypeFilter === "singles" && albumType === "single" && Number(album.totalTracks) <= 3);
 
-      return matchesArtist && matchesSearch && matchesListenFilter;
+      return matchesArtist && matchesSearch && matchesListenFilter && matchesReleaseType;
     });
-  }, [albums, selectedArtist, searchQuery, listenFilter]);
+  }, [albums, selectedArtist, searchQuery, listenFilter, releaseTypeFilter]);
 
-  const totalSongs = artistAlbums.reduce((total, album) => total + album.songs.length, 0);
+  const totalSongs = artistAlbums.reduce((total, album) => total + (Number(album.totalTracks) || album.songs?.length || 0), 0);
   const listenedSongs = artistAlbums.reduce(
-    (total, album) => total + album.songs.filter((song) => song.playCount > 0).length,
+    (total, album) => total + (album.songs || []).filter((song) => Number(song.playCount) > 0).length,
     0
   );
-  const completedAlbums = artistAlbums.filter((album) => album.completionPercentage === 100).length;
+  const completedAlbums = artistAlbums.filter((album) => Number(album.completionPercentage) === 100).length;
 
   return (
     <main className="page artist-discography-page">
@@ -45,11 +93,14 @@ function ArtistDiscography() {
         <p className="eyebrow-text">Discography completion</p>
         <h1>Artist Discography</h1>
         <p>
-          View an artist's Spotify discography, track what you have listened to and filter out completed releases.
+          View the currently playing artist's Spotify discography, track what you have listened to and filter out completed releases.
         </p>
       </section>
 
       <section className="library-controls" aria-label="Artist selector">
+        <p className="library-helper-text">
+          Currently showing: {selectedArtist?.name || currentlyPlayingArtistName || "No artist selected"}
+        </p>
         <select
           className="library-select"
           aria-label="Choose artist"
@@ -64,26 +115,39 @@ function ArtistDiscography() {
         </select>
       </section>
 
-      <section className="artist-progress-summary" aria-label="Artist progress summary">
-        <article className="feature-card">
-          <h3>Artist</h3>
-          <p>{selectedArtist?.name || "No artist selected"}</p>
-        </article>
+      <section
+        className={`artist-discography-hero${selectedArtistImageUrl ? " artist-discography-hero--has-image" : ""}`}
+        style={selectedArtistImageUrl ? { backgroundImage: `url(${selectedArtistImageUrl})` } : undefined}
+        aria-label="Artist progress summary"
+      >
+        <div className="artist-discography-hero__overlay">
+          <div className="artist-discography-hero__content">
+            <p className="eyebrow-text">Current artist</p>
+            <h2>{selectedArtist?.name || "No artist selected"}</h2>
+            <p>
+              {selectedArtistImageUrl
+                ? "Artist image loaded from stored artist metadata."
+                : "No artist image is saved for this artist yet."}
+            </p>
+          </div>
 
-        <article className="feature-card">
-          <h3>Discography Listened</h3>
-          <p>{selectedArtist?.discographyCompletion || 0}%</p>
-        </article>
+          <div className="artist-discography-hero__stats">
+            <article>
+              <h3>Discography Listened</h3>
+              <p>{selectedArtist?.discographyCompletion || 0}%</p>
+            </article>
 
-        <article className="feature-card">
-          <h3>Albums Completed</h3>
-          <p>{completedAlbums} / {artistAlbums.length}</p>
-        </article>
+            <article>
+              <h3>Albums Completed</h3>
+              <p>{completedAlbums} / {artistAlbums.length}</p>
+            </article>
 
-        <article className="feature-card">
-          <h3>Songs Heard</h3>
-          <p>{listenedSongs} / {totalSongs}</p>
-        </article>
+            <article>
+              <h3>Songs Heard</h3>
+              <p>{listenedSongs} / {totalSongs}</p>
+            </article>
+          </div>
+        </div>
       </section>
 
       <section className="library-controls" aria-label="Discography filters">

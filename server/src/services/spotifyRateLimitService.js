@@ -4,18 +4,21 @@ const requestCounts = new Map();
 
 const requestCountWindows = new Map();
 
-const DETAIL_REQUEST_WINDOW_MS = 60 * 60 * 1000;
-const DETAIL_REQUEST_FAST_LIMIT = 5;
-const DETAIL_REQUEST_FAST_GAP_MS = 10 * 1000;
-const DETAIL_REQUEST_SLOW_GAP_MS = 30 * 1000;
+const DETAIL_REQUEST_INACTIVITY_RESET_MS = 10 * 60 * 1000;
+const DETAIL_REQUEST_INSTANT_LIMIT = 2;
+const DETAIL_REQUEST_INSTANT_GAP_MS = 0;
+const DETAIL_REQUEST_PACED_GAP_MS = 5 * 1000;
+const SAVED_ALBUMS_PACING_GAP_MS = 0;
+const SEARCH_REQUEST_PACING_GAP_MS = 3 * 1000;
 
 function getWindowedRequestCount(pacingKey) {
     const now = Date.now();
     const currentWindow = requestCountWindows.get(pacingKey);
 
-    if (!currentWindow || now - currentWindow.startedAt > DETAIL_REQUEST_WINDOW_MS) {
+    if (!currentWindow || now - currentWindow.lastRequestAt > DETAIL_REQUEST_INACTIVITY_RESET_MS) {
         requestCountWindows.set(pacingKey, {
             startedAt: now,
+            lastRequestAt: now,
             count: 0
         });
 
@@ -29,9 +32,10 @@ function incrementWindowedRequestCount(pacingKey) {
     const now = Date.now();
     const currentWindow = requestCountWindows.get(pacingKey);
 
-    if (!currentWindow || now - currentWindow.startedAt > DETAIL_REQUEST_WINDOW_MS) {
+    if (!currentWindow || now - currentWindow.lastRequestAt > DETAIL_REQUEST_INACTIVITY_RESET_MS) {
         requestCountWindows.set(pacingKey, {
             startedAt: now,
+            lastRequestAt: now,
             count: 1
         });
         return;
@@ -39,6 +43,7 @@ function incrementWindowedRequestCount(pacingKey) {
 
     requestCountWindows.set(pacingKey, {
         ...currentWindow,
+        lastRequestAt: now,
         count: currentWindow.count + 1
     });
 }
@@ -47,14 +52,14 @@ function getPacingRuleMs(endpoint, method = "GET") {
     if (method !== "GET") return 0;
 
     if (endpoint.startsWith("/me/player")) return 0;
-    if (endpoint.startsWith("/me/albums")) return 24 * 60 * 60 * 1000;
-    if (endpoint.startsWith("/search")) return 3 * 1000;
+    if (endpoint.startsWith("/me/albums")) return SAVED_ALBUMS_PACING_GAP_MS;
+    if (endpoint.startsWith("/search")) return SEARCH_REQUEST_PACING_GAP_MS;
 
     if (endpoint.startsWith("/albums/") || endpoint.startsWith("/artists/")) {
         const pacingKey = getPacingKey(endpoint, method);
         const requestCount = getWindowedRequestCount(pacingKey);
 
-        return requestCount < DETAIL_REQUEST_FAST_LIMIT ? DETAIL_REQUEST_FAST_GAP_MS : DETAIL_REQUEST_SLOW_GAP_MS;
+        return requestCount < DETAIL_REQUEST_INSTANT_LIMIT ? DETAIL_REQUEST_INSTANT_GAP_MS : DETAIL_REQUEST_PACED_GAP_MS;
     }
 
     return 0;
@@ -67,6 +72,12 @@ function getPacingKey(endpoint, method = "GET") {
     if (endpoint.startsWith("/artists/")) return `${method}:/artists`;
 
     return `${method}:${endpoint}`;
+}
+
+function isDetailPacedEndpoint(endpoint, method = "GET") {
+    if (method !== "GET") return false;
+
+    return endpoint.startsWith("/albums/") || endpoint.startsWith("/artists/");
 }
 
 function getPacingWaitSeconds(endpoint, method = "GET") {
@@ -92,14 +103,17 @@ function canStartSpotifyRequest(endpoint, method = "GET") {
 
 function recordSpotifyRequest(endpoint, method = "GET") {
     const minimumGapMs = getPacingRuleMs(endpoint, method);
-
-    if (minimumGapMs <= 0) return;
-
     const pacingKey = getPacingKey(endpoint, method);
+    const shouldTrackDetailPacing = isDetailPacedEndpoint(endpoint, method);
+
+    if (minimumGapMs <= 0 && !shouldTrackDetailPacing) return;
 
     requestPacing.set(pacingKey, Date.now());
     requestCounts.set(pacingKey, (requestCounts.get(pacingKey) || 0) + 1);
-    incrementWindowedRequestCount(pacingKey);
+
+    if (shouldTrackDetailPacing) {
+        incrementWindowedRequestCount(pacingKey);
+    }
 }
 
 function isRequestCoolingDown(key) {
@@ -180,7 +194,10 @@ function getPacingStatus(endpoint, method = "GET") {
         waitSeconds,
         canStart: waitSeconds === 0,
         requestCount: windowData?.count || 0,
-        requestWindowStartedAt: windowData?.startedAt || null
+        requestWindowStartedAt: windowData?.startedAt || null,
+        requestWindowLastRequestAt: windowData?.lastRequestAt || null,
+        inactivityResetMs: endpoint.startsWith("/albums/") || endpoint.startsWith("/artists/") ? DETAIL_REQUEST_INACTIVITY_RESET_MS : null,
+        savedAlbumsPacingGapMs: endpoint.startsWith("/me/albums") ? SAVED_ALBUMS_PACING_GAP_MS : null
     };
 }
 

@@ -134,6 +134,12 @@ function Search() {
     }
   }
 
+  const normalisedArtists = (searchResults.artists || []).map((artist) => ({
+    ...artist,
+    imageUrl: artist.imageUrl || artist.artistImageUrl || artist.images?.[0]?.url || artist.images?.[1]?.url || null,
+    artistImageUrl: artist.artistImageUrl || artist.imageUrl || artist.images?.[0]?.url || artist.images?.[1]?.url || null
+  }));
+
   return (
     <main className="page search-page">
       <section className="page-header">
@@ -169,7 +175,7 @@ function Search() {
 
       <SearchResults
         albums={searchResults.albums}
-        artists={searchResults.artists}
+        artists={normalisedArtists}
         songs={searchResults.songs}
         query={query}
         isLoading={searchLoading}

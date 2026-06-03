@@ -16,6 +16,7 @@ const { getValidAccessToken } = require("./tokenService");
 
 const SPOTIFY_API_BASE_URL = "https://api.spotify.com/v1";
 const MAX_LOCAL_PACING_AUTO_WAIT_SECONDS = 30;
+const MAX_SPOTIFY_RETRY_AFTER_SECONDS = 60;
 
 
 function wait(ms) {
@@ -114,9 +115,15 @@ async function spotifyRequest(endpoint, options = {}, attempt = 0) {
 
     if (response.status === 429) {
         const retryAfter = Number(response.headers.get("retry-after"));
-        const retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0
+        const spotifyRetryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0
             ? retryAfter
             : Math.min(2 ** attempt, 30);
+        const retryAfterSeconds = Math.min(spotifyRetryAfterSeconds, MAX_SPOTIFY_RETRY_AFTER_SECONDS);
+
+        console.log(
+            `[spotifyApiService] Spotify returned 429 for ${method}:${endpoint}. ` +
+            `Spotify retry-after=${spotifyRetryAfterSeconds}s, local cooldown=${retryAfterSeconds}s.`
+        );
 
         setRequestCooldown(cooldownKey, retryAfterSeconds * 1000);
 
@@ -213,7 +220,9 @@ async function getCurrentlyPlayingTrack() {
 }
 
 async function getRecentlyPlayedTracks(limit = 20) {
-    return spotifyRequest(`/me/player/recently-played?limit=${limit}`);
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+
+    return spotifyRequest(`/me/player/recently-played?limit=${safeLimit}`);
 }
 
 async function getSavedAlbums(limit = 50, offset = 0) {
@@ -224,26 +233,75 @@ async function getSavedAlbums(limit = 50, offset = 0) {
 }
 
 async function getAlbumById(albumId) {
-    return spotifyRequest(`/albums/${albumId}`);
+    if (!albumId) {
+        throw new Error("Album ID is required");
+    }
+
+    return spotifyRequest(`/albums/${encodeURIComponent(albumId)}`);
 }
 
 async function getAlbumTracks(albumId, limit = 50, offset = 0) {
-    return spotifyRequest(`/albums/${albumId}/tracks?limit=${limit}&offset=${offset}`);
-}
+    if (!albumId) {
+        throw new Error("Album ID is required");
+    }
 
-async function getArtistById(artistId) {
-    return spotifyRequest(`/artists/${artistId}`);
-}
-
-async function getArtistAlbums(artistId, limit = 50, offset = 0) {
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 50);
     const safeOffset = Math.max(Number(offset) || 0, 0);
 
-    return spotifyRequest(`/artists/${artistId}/albums?include_groups=album,single&limit=${safeLimit}&offset=${safeOffset}`);
+    return spotifyRequest(`/albums/${encodeURIComponent(albumId)}/tracks?limit=${safeLimit}&offset=${safeOffset}`);
+}
+
+async function getAllAlbumTracks(albumId, maxTracks = 300) {
+    const safeMaxTracks = Math.min(Math.max(Number(maxTracks) || 300, 1), 1000);
+    const limit = 50;
+    let offset = 0;
+    let tracks = [];
+    let total = null;
+
+    while (tracks.length < safeMaxTracks) {
+        const response = await getAlbumTracks(albumId, limit, offset);
+        const items = response?.items || [];
+
+        tracks = tracks.concat(items);
+        total = Number(response?.total) || total;
+
+        if (items.length < limit) break;
+        if (total !== null && tracks.length >= total) break;
+
+        offset += limit;
+
+        if (offset >= safeMaxTracks) break;
+    }
+
+    return {
+        items: tracks.slice(0, safeMaxTracks),
+        total: total ?? tracks.length,
+        limit,
+        offset: 0
+    };
+}
+
+async function getArtistById(artistId) {
+    if (!artistId) {
+        throw new Error("Artist ID is required");
+    }
+
+    return spotifyRequest(`/artists/${encodeURIComponent(artistId)}`);
+}
+
+async function getArtistAlbums(artistId, limit = 50, offset = 0) {
+    if (!artistId) {
+        throw new Error("Artist ID is required");
+    }
+
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 50);
+    const safeOffset = Math.max(Number(offset) || 0, 0);
+
+    return spotifyRequest(`/artists/${encodeURIComponent(artistId)}/albums?include_groups=album,single&limit=${safeLimit}&offset=${safeOffset}`);
 }
 
 async function getAllArtistAlbums(artistId, maxAlbums = 200) {
-    const safeMaxAlbums = Math.max(Number(maxAlbums) || 200, 1);
+    const safeMaxAlbums = Math.min(Math.max(Number(maxAlbums) || 200, 1), 1000);
     const limit = 50;
     let offset = 0;
     let albums = [];
@@ -260,6 +318,8 @@ async function getAllArtistAlbums(artistId, maxAlbums = 200) {
         if (total !== null && albums.length >= total) break;
 
         offset += limit;
+
+        if (offset >= safeMaxAlbums) break;
     }
 
     return {
@@ -271,10 +331,11 @@ async function getAllArtistAlbums(artistId, maxAlbums = 200) {
 }
 
 async function searchSpotify(query, type = "album,artist,track", limit = 20) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
     const encodedQuery = encodeURIComponent(query);
     const encodedType = encodeURIComponent(type);
 
-    return spotifyRequest(`/search?q=${encodedQuery}&type=${encodedType}&limit=${limit}`);
+    return spotifyRequest(`/search?q=${encodedQuery}&type=${encodedType}&limit=${safeLimit}`);
 }
 
 module.exports = {
@@ -291,6 +352,7 @@ module.exports = {
     getSavedAlbums,
     getAlbumById,
     getAlbumTracks,
+    getAllAlbumTracks,
     getArtistById,
     getArtistAlbums,
     getAllArtistAlbums,

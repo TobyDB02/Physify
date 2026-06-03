@@ -10,7 +10,7 @@ const FILE_NAMES = {
   stats: "stats.json",
   settings: "settings.json",
   library: "library.json",
-  artistDiscographyCache: "artistsDiscographyCache.json"
+  artistDiscographyCache: "artistDiscographyCache.json"
 };
 
 const FALLBACK_DATA = {

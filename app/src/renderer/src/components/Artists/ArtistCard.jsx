@@ -1,6 +1,8 @@
 import "../../styles/artists.css";
 
 function ArtistCard({ artist, onFollow, onUnfollow }) {
+  const artistImageUrl = artist?.imageUrl || artist?.artistImageUrl || artist?.images?.[0]?.url || "";
+
   if (!artist) return null;
 
   function handleFollowToggle() {
@@ -14,8 +16,12 @@ function ArtistCard({ artist, onFollow, onUnfollow }) {
 
   return (
     <article className="artist-card">
-      <div className="artist-card-artwork" aria-hidden="true">
-        Artist
+      <div
+        className={`artist-card-artwork${artistImageUrl ? " artist-card-artwork--has-image" : ""}`}
+        style={artistImageUrl ? { backgroundImage: `url(${artistImageUrl})` } : undefined}
+        aria-hidden="true"
+      >
+        {!artistImageUrl && "Artist"}
       </div>
 
       <div className="artist-card-content">
