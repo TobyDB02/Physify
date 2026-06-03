@@ -3,15 +3,29 @@ import { usePlayer } from "./PlayerContext.jsx";
 import { useProgression } from "./ProgressionContext.jsx";
 import { useStats } from "./StatsContext.jsx";
 
+
 const QueueContext = createContext(null);
 
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim() || "Unknown Artist";
+}
+
 function normaliseQueueTrack(track, fallbackAlbum = {}) {
+  const artistName = track.artist || track.artistName || fallbackAlbum.artistName || "Unknown Artist";
+  const firstBilledArtistName = track.firstBilledArtistName || track.primaryArtistName || getFirstBilledArtistName(artistName);
+  const firstBilledArtistId = track.firstBilledArtistId || track.primaryArtistId || track.artistId || fallbackAlbum.artistId || firstBilledArtistName;
+
   return {
     id: track.id || track.uri || `${track.title}-${track.trackNumber || "track"}`,
     albumId: track.albumId || fallbackAlbum.id || null,
-    artistId: track.artistId || fallbackAlbum.artistId || null,
+    artistId: firstBilledArtistId,
+    artistName,
+    firstBilledArtistId,
+    firstBilledArtistName,
     title: track.title || "Unknown Track",
-    artist: track.artist || track.artistName || fallbackAlbum.artistName || "Unknown Artist",
+    artist: firstBilledArtistName,
     album: track.album || track.albumName || fallbackAlbum.title || "Unknown Album",
     albumCover: track.albumCover || track.coverImage || fallbackAlbum.coverImage || null,
     uri: track.uri || null,

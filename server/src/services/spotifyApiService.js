@@ -235,6 +235,41 @@ async function getArtistById(artistId) {
     return spotifyRequest(`/artists/${artistId}`);
 }
 
+async function getArtistAlbums(artistId, limit = 50, offset = 0) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 50);
+    const safeOffset = Math.max(Number(offset) || 0, 0);
+
+    return spotifyRequest(`/artists/${artistId}/albums?include_groups=album,single&limit=${safeLimit}&offset=${safeOffset}`);
+}
+
+async function getAllArtistAlbums(artistId, maxAlbums = 200) {
+    const safeMaxAlbums = Math.max(Number(maxAlbums) || 200, 1);
+    const limit = 50;
+    let offset = 0;
+    let albums = [];
+    let total = null;
+
+    while (albums.length < safeMaxAlbums) {
+        const response = await getArtistAlbums(artistId, limit, offset);
+        const items = response?.items || [];
+
+        albums = albums.concat(items);
+        total = Number(response?.total) || total;
+
+        if (items.length < limit) break;
+        if (total !== null && albums.length >= total) break;
+
+        offset += limit;
+    }
+
+    return {
+        items: albums.slice(0, safeMaxAlbums),
+        total: total ?? albums.length,
+        limit,
+        offset: 0
+    };
+}
+
 async function searchSpotify(query, type = "album,artist,track", limit = 20) {
     const encodedQuery = encodeURIComponent(query);
     const encodedType = encodeURIComponent(type);
@@ -257,5 +292,7 @@ module.exports = {
     getAlbumById,
     getAlbumTracks,
     getArtistById,
+    getArtistAlbums,
+    getAllArtistAlbums,
     searchSpotify
 };

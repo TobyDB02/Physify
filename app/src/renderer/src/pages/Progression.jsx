@@ -3,11 +3,33 @@ import MilestoneCard from "../components/Progression/MilestoneCard";
 import LevelBadge from "../components/Progression/LevelBadge";
 import ArtistProgressCard from "../components/Progression/ArtistProgressCard";
 import DiscographyProgressionGrid from "../components/Progression/DiscographyProgressionGrid";
+import { useEffect, useMemo, useState } from "react";
 import { useProgression } from "../context/ProgressionContext.jsx";
 import "../styles/progression.css";
 
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim() || "Unknown Artist";
+}
+
+function getFirstBilledArtistId(song = {}) {
+  return song.firstBilledArtistId || song.primaryArtistId || song.artistId || getFirstBilledArtistName(song.artistName || song.artist);
+}
+
+function getFirstBilledArtistFromSong(song = {}) {
+  const firstBilledArtistName = song.firstBilledArtistName || song.primaryArtistName || getFirstBilledArtistName(song.artistName || song.artist);
+
+  return {
+    id: getFirstBilledArtistId(song),
+    name: firstBilledArtistName
+  };
+}
+
 function Progression() {
   const progression = useProgression();
+  const [artistDiscography, setArtistDiscography] = useState(null);
+  const [artistDiscographyError, setArtistDiscographyError] = useState("");
 
   const {
     milestones = [],
@@ -15,7 +37,6 @@ function Progression() {
     songProgress = {},
     albumProgress = {},
     artistProgress = {},
-    recordSongProgress,
     resetProgression
   } = progression;
 
@@ -30,61 +51,156 @@ function Progression() {
   const unlockedMilestoneCount = unlockedMilestones.length;
   const totalMilestoneCount = milestones.length;
 
-  const selectedArtist = {
-    name: "Demo Artist",
-    imageUrl: "",
-    genres: ["progressive listening", "spotify companion"],
-    totalReleases: Math.max(albumsTracked, 3),
-    completedReleases: Math.min(albumsTracked, Math.max(albumsTracked, 3)),
-    totalTracks: Math.max(songsTracked, 30),
-    listenedTracks: songsTracked
-  };
+  const realAlbums = Object.values(albumProgress || {});
+  const realSongs = Object.values(songProgress || {});
 
-  const demoReleases = [
-    {
-      id: "demo-album-001",
-      name: "Demo Album One",
-      releaseYear: "2026",
-      type: "Album",
-      imageUrl: "",
-      progress: albumsTracked > 0 ? 100 : 35
-    },
-    {
-      id: "demo-album-002",
-      name: "Deep Cuts Collection",
-      releaseYear: "2025",
-      type: "Album",
-      imageUrl: "",
-      progress: songsTracked > 0 ? 60 : 15
-    },
-    {
-      id: "demo-single-001",
-      name: "Opening Track",
-      releaseYear: "2026",
-      type: "Single",
-      imageUrl: "",
-      progress: songProgress["demo-song-001"] ? 100 : 0
+  const firstBilledArtistCounts = realSongs.reduce((artistCounts, song) => {
+    const firstBilledArtist = getFirstBilledArtistFromSong(song);
+    const existingArtist = artistCounts[firstBilledArtist.id] || {
+      id: firstBilledArtist.id,
+      name: firstBilledArtist.name,
+      songsListened: {},
+      playCount: 0
+    };
+
+    existingArtist.songsListened[song.id] = true;
+    existingArtist.playCount += Number(song.playCount) || 0;
+    artistCounts[firstBilledArtist.id] = existingArtist;
+
+    return artistCounts;
+  }, {});
+
+  const selectedFirstBilledArtist = Object.values(firstBilledArtistCounts)
+    .sort((firstArtist, secondArtist) => {
+      const firstSongCount = Object.keys(firstArtist.songsListened || {}).length;
+      const secondSongCount = Object.keys(secondArtist.songsListened || {}).length;
+
+      if (secondSongCount !== firstSongCount) return secondSongCount - firstSongCount;
+      return (secondArtist.playCount || 0) - (firstArtist.playCount || 0);
+    })[0] || null;
+
+  const selectedArtistName = selectedFirstBilledArtist?.name || "No artist tracked yet";
+  const selectedArtistId = selectedFirstBilledArtist?.id || selectedArtistName;
+  const selectedArtistProgress = artistProgress[selectedArtistId] || artistProgress[selectedArtistName] || selectedFirstBilledArtist;
+
+  const selectedArtistSongs = realSongs.filter((song) => {
+    const firstBilledArtist = getFirstBilledArtistFromSong(song);
+    return firstBilledArtist.id === selectedArtistId || firstBilledArtist.name === selectedArtistName;
+  });
+
+  const selectedArtistAlbums = realAlbums.filter((album) => {
+    return selectedArtistSongs.some((song) => {
+      return song.albumId === album.id || song.albumName === album.name;
+    });
+  });
+
+  const selectedArtistAlbumIds = new Set(selectedArtistAlbums.map((album) => album.id || album.name));
+  selectedArtistSongs.forEach((song) => {
+    selectedArtistAlbumIds.add(song.albumId || song.albumName || "Unknown Album");
+  });
+
+  const selectedArtistTotalAlbums = selectedArtistAlbumIds.size;
+  const selectedArtistTotalSongs = selectedArtistSongs.length;
+  const selectedArtistListenedSongs = selectedArtistSongs.filter((song) => Number(song.playCount) > 0).length;
+
+  const selectedArtist = useMemo(() => ({
+    id: selectedArtistId,
+    name: selectedArtistName,
+    imageUrl: selectedArtistProgress?.imageUrl || "",
+    genres: selectedFirstBilledArtist ? ["first-billed artist", "tracked listening"] : ["listen to songs to build progress"],
+    totalReleases: artistDiscography?.totalAlbums || selectedArtistTotalAlbums,
+    completedReleases: selectedArtistAlbums.filter((album) => Number(album.playCount) > 0).length,
+    totalTracks: artistDiscography?.totalSongs || selectedArtistTotalSongs,
+    listenedTracks: selectedArtistListenedSongs
+  }), [
+    artistDiscography,
+    selectedArtistId,
+    selectedArtistName,
+    selectedArtistProgress,
+    selectedFirstBilledArtist,
+    selectedArtistTotalAlbums,
+    selectedArtistAlbums,
+    selectedArtistTotalSongs,
+    selectedArtistListenedSongs
+  ]);
+
+  useEffect(() => {
+    if (!selectedArtist?.id || selectedArtist.id === "No artist tracked yet") {
+      setArtistDiscography(null);
+      setArtistDiscographyError("");
+      return;
     }
-  ];
+
+    let ignoreRequest = false;
+
+    async function loadArtistDiscography() {
+      try {
+        setArtistDiscographyError("");
+
+        const response = await fetch(
+          `http://127.0.0.1:5050/api/artists/${selectedArtist.id}/discography?maxAlbums=500&includeTracks=false`
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.details || data.error || "Failed to load artist discography");
+        }
+
+        if (!ignoreRequest) {
+          setArtistDiscography(data);
+        }
+      } catch (err) {
+        if (!ignoreRequest) {
+          setArtistDiscography(null);
+          setArtistDiscographyError(err.message);
+        }
+      }
+    }
+
+    loadArtistDiscography();
+
+    return () => {
+      ignoreRequest = true;
+    };
+  }, [selectedArtist?.id]);
+
+  const spotifyReleases = artistDiscography?.releases || [];
+
+  const realReleases = (spotifyReleases.length > 0 ? spotifyReleases : selectedArtistAlbums).map((album) => {
+    const albumId = album.id || album.albumId;
+    const albumName = album.name || album.title;
+    const albumSongs = selectedArtistSongs.filter((song) => {
+      return song.albumId === albumId || song.albumName === albumName;
+    });
+    const totalTracks = Number(album.totalTracks) || albumSongs.length;
+    const listenedTracks = albumSongs.filter((song) => Number(song.playCount) > 0).length;
+    const progress = totalTracks > 0
+      ? Math.round((listenedTracks / totalTracks) * 100)
+      : Number(album.playCount) > 0 ? 100 : 0;
+
+    return {
+      id: albumId,
+      albumId,
+      name: albumName,
+      artistId: selectedArtistId,
+      artistName: selectedArtistName,
+      firstBilledArtistId: selectedArtistId,
+      firstBilledArtistName: selectedArtistName,
+      releaseYear: album.releaseYear || album.releaseDate?.slice?.(0, 4) || "Tracked",
+      type: album.type || "Album",
+      imageUrl: album.imageUrl || album.coverImage || "",
+      totalTracks,
+      listenedTracks,
+      progress
+    };
+  });
 
   function handleViewDiscography(artist) {
-    console.log("Viewing discography for:", artist.name);
+    console.log("Viewing tracked discography for:", artist.name);
   }
 
   function handleReleaseSelect(release) {
-    console.log("Selected release:", release.name);
-  }
-
-  function handleDemoListen() {
-    recordSongProgress?.({
-      songId: "demo-song-001",
-      songName: "Opening Track",
-      albumId: "demo-album-001",
-      albumName: "Demo Album One",
-      artistId: "demo-artist-001",
-      artistName: "Demo Artist",
-      durationSeconds: 214
-    });
+    console.log("Selected tracked release:", release.name);
   }
 
   return (
@@ -125,14 +241,10 @@ function Progression() {
         <div className="progression-section-header">
           <div>
             <h2>EXP Progress</h2>
-            <p>Demo listening currently adds EXP locally. Spotify listening can be connected later.</p>
+            <p>EXP is built from completed Spotify tracks recorded by Physify.</p>
           </div>
 
           <div className="progression-actions">
-            <button className="primary-button" type="button" onClick={handleDemoListen}>
-              Add Demo Listen
-            </button>
-
             <button className="secondary-button" type="button" onClick={resetProgression}>
               Reset EXP
             </button>
@@ -151,11 +263,14 @@ function Progression() {
           artist={selectedArtist}
           onViewDiscography={handleViewDiscography}
         />
+        {artistDiscographyError && (
+          <p className="progression-error-message">{artistDiscographyError}</p>
+        )}
       </section>
 
       <section className="progression-section">
         <DiscographyProgressionGrid
-          releases={demoReleases}
+          releases={realReleases}
           onReleaseSelect={handleReleaseSelect}
         />
       </section>

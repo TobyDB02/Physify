@@ -25,6 +25,16 @@ const starterMilestones = [
   }
 ];
 
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim() || "Unknown Artist";
+}
+
+function getFirstBilledArtistId({ artistId, artistName }) {
+  return artistId || getFirstBilledArtistName(artistName);
+}
+
 function calculateLevel(totalExp) {
   return Math.floor(totalExp / BASE_EXP_TO_LEVEL) + 1;
 }
@@ -71,12 +81,15 @@ function ProgressionProvider({ children }) {
     if (!songId) return 0;
 
     const safeAlbumId = albumId || albumName || "unknown-album";
-    const safeArtistId = artistId || artistName || "unknown-artist";
+    const safeArtistName = artistName || "Unknown Artist";
+    const firstBilledArtistName = getFirstBilledArtistName(safeArtistName);
+    const firstBilledArtistId = getFirstBilledArtistId({ artistId, artistName: safeArtistName });
+    const safeArtistId = firstBilledArtistId || "unknown-artist";
     const safeSongName = songName || "Unknown Track";
     const safeAlbumName = albumName || "Unknown Album";
-    const safeArtistName = artistName || "Unknown Artist";
+    const safeDurationSeconds = Number(durationSeconds) || 60;
 
-    const baseExp = calculateSongExp(durationSeconds);
+    const baseExp = calculateSongExp(safeDurationSeconds);
     const hasListenedBefore = Boolean(songProgress[songId]);
     const finalExp = hasListenedBefore ? baseExp : baseExp * 2;
 
@@ -89,6 +102,8 @@ function ProgressionProvider({ children }) {
         name: safeSongName,
         artistId: safeArtistId,
         artistName: safeArtistName,
+        firstBilledArtistId: safeArtistId,
+        firstBilledArtistName,
         albumId: safeAlbumId,
         albumName: safeAlbumName,
         playCount: (previousProgress[songId]?.playCount || 0) + 1,
@@ -105,6 +120,8 @@ function ProgressionProvider({ children }) {
         name: safeAlbumName,
         artistId: safeArtistId,
         artistName: safeArtistName,
+        firstBilledArtistId: safeArtistId,
+        firstBilledArtistName,
         playCount: (previousProgress[safeAlbumId]?.playCount || 0) + 1,
         expEarned: (previousProgress[safeAlbumId]?.expEarned || 0) + finalExp
       }
@@ -115,6 +132,7 @@ function ProgressionProvider({ children }) {
       [safeArtistId]: {
         id: safeArtistId,
         name: safeArtistName,
+        firstBilledArtistName,
         songsListened: {
           ...(previousProgress[safeArtistId]?.songsListened || {}),
           [songId]: true
@@ -142,9 +160,9 @@ function ProgressionProvider({ children }) {
       songName: track.title || track.name,
       albumId: track.albumId,
       albumName: track.album || track.albumName,
-      artistId: track.artistId,
-      artistName: track.artist || track.artistName,
-      durationSeconds: track.durationSeconds || Math.round((track.durationMs || 0) / 1000)
+      artistId: track.firstBilledArtistId || track.primaryArtistId || track.artistId,
+      artistName: track.firstBilledArtistName || track.primaryArtistName || track.artist || track.artistName,
+      durationSeconds: Number(track.durationSeconds) || Math.round((Number(track.durationMs) || 0) / 1000) || 60
     });
   }
 

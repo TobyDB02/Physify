@@ -7,12 +7,21 @@ const {
 
 const router = express.Router();
 
+function getFirstBilledArtist(artists = []) {
+  return artists?.[0] || null;
+}
+
 function mapSpotifyAlbum(album) {
+  const firstBilledArtist = getFirstBilledArtist(album.artists);
+  const artistName = album.artists?.map((artist) => artist.name).join(", ") || "Unknown Artist";
+
   return {
     id: album.id,
     title: album.name,
-    artistName: album.artists?.map((artist) => artist.name).join(", ") || "Unknown Artist",
-    artistId: album.artists?.[0]?.id || null,
+    artistName,
+    artistId: firstBilledArtist?.id || null,
+    firstBilledArtistId: firstBilledArtist?.id || null,
+    firstBilledArtistName: firstBilledArtist?.name || artistName,
     releaseDate: album.release_date,
     totalTracks: album.total_tracks,
     coverImage: album.images?.[0]?.url || null,
@@ -26,10 +35,16 @@ function mapSpotifyAlbum(album) {
 }
 
 function mapSpotifyTrack(track) {
+  const firstBilledArtist = getFirstBilledArtist(track.artists);
+  const artistName = track.artists?.map((artist) => artist.name).join(", ") || null;
+
   return {
     id: track.id,
     title: track.name,
-    artistName: track.artists?.map((artist) => artist.name).join(", ") || null,
+    artistName,
+    artistId: firstBilledArtist?.id || null,
+    firstBilledArtistId: firstBilledArtist?.id || null,
+    firstBilledArtistName: firstBilledArtist?.name || artistName,
     uri: track.uri,
     durationMs: track.duration_ms,
     durationSeconds: Math.round((track.duration_ms || 0) / 1000),
@@ -131,7 +146,14 @@ router.get("/:albumId", async (req, res) => {
 
       return res.json({
         ...mappedAlbum,
-        songs: (tracks.items || []).map(mapSpotifyTrack),
+        songs: (tracks.items || []).map((track) => ({
+          ...mapSpotifyTrack(track),
+          albumId: mappedAlbum.id,
+          albumName: mappedAlbum.title,
+          coverImage: track.album?.images?.[0]?.url || mappedAlbum.coverImage,
+          firstBilledArtistId: mapSpotifyTrack(track).firstBilledArtistId || mappedAlbum.firstBilledArtistId,
+          firstBilledArtistName: mapSpotifyTrack(track).firstBilledArtistName || mappedAlbum.firstBilledArtistName
+        })),
         trackListStatus: "loaded"
       });
     } catch (trackErr) {

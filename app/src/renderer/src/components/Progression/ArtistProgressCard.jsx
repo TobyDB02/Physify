@@ -1,6 +1,20 @@
 import { useProgression } from "../../context/ProgressionContext.jsx";
 import "../../styles/progression.css";
 
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim() || "Unknown Artist";
+}
+
+function getSongFirstBilledArtistName(song = {}) {
+  return song.firstBilledArtistName || song.primaryArtistName || getFirstBilledArtistName(song.artistName || song.artist);
+}
+
+function getSongFirstBilledArtistId(song = {}) {
+  return song.firstBilledArtistId || song.primaryArtistId || song.artistId || getSongFirstBilledArtistName(song);
+}
+
 function ArtistProgressCard({ artist, onViewDiscography }) {
   const { artistProgress, albumProgress, songProgress } = useProgression();
 
@@ -17,20 +31,29 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
   const artistId = artist.id || artist.artistId || artistName;
   const trackedArtist = artistProgress[artistId] || artistProgress[artistName] || null;
 
-  const trackedAlbums = Object.values(albumProgress || {}).filter((album) => {
-    return album.artistId === artistId || album.artistName === artistName;
-  });
-
   const trackedSongs = Object.values(songProgress || {}).filter((song) => {
-    return song.artistId === artistId || song.artistName === artistName;
+    const firstBilledArtistId = getSongFirstBilledArtistId(song);
+    const firstBilledArtistName = getSongFirstBilledArtistName(song);
+
+    return firstBilledArtistId === artistId || firstBilledArtistName === artistName;
   });
 
-  const totalReleases = Number(artist.totalReleases) || trackedAlbums.length || 0;
-  const completedReleases = trackedAlbums.filter((album) => Number(album.playCount) > 0).length;
+  const trackedAlbumIdsFromSongs = new Set(
+    trackedSongs.map((song) => song.albumId || song.albumName || "Unknown Album")
+  );
+
+  const trackedAlbums = Object.values(albumProgress || {}).filter((album) => {
+    const albumId = album.id || album.albumId || album.name;
+
+    return trackedAlbumIdsFromSongs.has(albumId) || trackedAlbumIdsFromSongs.has(album.name);
+  });
+
+  const totalReleases = Number(artist.totalReleases) || trackedAlbumIdsFromSongs.size || trackedAlbums.length || 0;
+  const completedReleases = Number(artist.completedReleases) || trackedAlbums.filter((album) => Number(album.playCount) > 0).length;
   const totalTracks = Number(artist.totalTracks) || trackedSongs.length || 0;
-  const listenedTracks = trackedArtist?.songsListened
+  const listenedTracks = Number(artist.listenedTracks) || (trackedArtist?.songsListened
     ? Object.keys(trackedArtist.songsListened).length
-    : trackedSongs.filter((song) => Number(song.playCount) > 0).length;
+    : trackedSongs.filter((song) => Number(song.playCount) > 0).length);
 
   const releaseProgress = totalReleases > 0
     ? Math.min((completedReleases / totalReleases) * 100, 100)
@@ -73,7 +96,11 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
           </div>
           <div>
             <strong>{totalReleases}</strong>
-            <span>Total releases</span>
+            <span>Total albums</span>
+          </div>
+          <div>
+            <strong>{totalTracks}</strong>
+            <span>Total songs</span>
           </div>
           <div>
             <strong>{listenedTracks}</strong>
@@ -131,7 +158,7 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
           onClick={() => onViewDiscography?.(artist)}
           disabled={!onViewDiscography}
         >
-          View discography
+          View tracked albums
         </button>
       </div>
     </section>

@@ -5,6 +5,20 @@ function getReleaseId(release) {
   return release.id || release.albumId || release.name;
 }
 
+function getFirstBilledArtistName(artistName = "") {
+  return String(artistName)
+    .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
+    .trim() || "Unknown Artist";
+}
+
+function getSongFirstBilledArtistName(song = {}) {
+  return song.firstBilledArtistName || song.primaryArtistName || getFirstBilledArtistName(song.artistName || song.artist);
+}
+
+function getSongFirstBilledArtistId(song = {}) {
+  return song.firstBilledArtistId || song.primaryArtistId || song.artistId || getSongFirstBilledArtistName(song);
+}
+
 function getTrackedRelease(release, albumProgress) {
   const releaseId = getReleaseId(release);
   const releaseName = release.name || release.title;
@@ -14,23 +28,29 @@ function getTrackedRelease(release, albumProgress) {
 
 function getReleaseProgress(release, albumProgress, songProgress) {
   const trackedRelease = getTrackedRelease(release, albumProgress);
-
-  if (trackedRelease?.completionPercentage !== undefined) {
-    return Math.min(Math.max(Number(trackedRelease.completionPercentage) || 0, 0), 100);
-  }
-
   const releaseId = getReleaseId(release);
-  const releaseName = release.name || release.title;
+  const releaseName = release.name || release.title || trackedRelease?.name;
+  const releaseArtistId = release.artistId || release.firstBilledArtistId || trackedRelease?.artistId || trackedRelease?.firstBilledArtistId;
+  const releaseArtistName = release.artistName || release.firstBilledArtistName || trackedRelease?.artistName || trackedRelease?.firstBilledArtistName;
 
   const trackedSongs = Object.values(songProgress || {}).filter((song) => {
-    return song.albumId === releaseId || song.albumName === releaseName;
+    const sameAlbum = song.albumId === releaseId || song.albumName === releaseName;
+    const sameFirstBilledArtist = !releaseArtistId && !releaseArtistName
+      ? true
+      : getSongFirstBilledArtistId(song) === releaseArtistId || getSongFirstBilledArtistName(song) === releaseArtistName;
+
+    return sameAlbum && sameFirstBilledArtist;
   });
 
   const totalTracks = Number(release.totalTracks) || trackedSongs.length || 0;
-  const listenedTracks = trackedSongs.filter((song) => Number(song.playCount) > 0).length;
+  const listenedTracks = Number(release.listenedTracks) || trackedSongs.filter((song) => Number(song.playCount) > 0).length;
 
   if (totalTracks > 0) {
     return Math.min(Math.max((listenedTracks / totalTracks) * 100, 0), 100);
+  }
+
+  if (trackedRelease?.completionPercentage !== undefined) {
+    return Math.min(Math.max(Number(trackedRelease.completionPercentage) || 0, 0), 100);
   }
 
   if (Number(trackedRelease?.playCount) > 0) return 100;
@@ -68,6 +88,8 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
           const isComplete = progress >= 100;
           const trackedRelease = getTrackedRelease(release, albumProgress);
           const releaseName = release.name || release.title || trackedRelease?.name || "Unknown Release";
+          const totalTracks = Number(release.totalTracks) || 0;
+          const listenedTracks = Number(release.listenedTracks) || 0;
 
           return (
             <button
@@ -96,6 +118,9 @@ function DiscographyProgressionGrid({ releases = [], onReleaseSelect }) {
                 <p className="discography-card__meta">
                   {release.releaseYear || "Unknown year"}
                   {release.type ? ` • ${release.type}` : ""}
+                </p>
+                <p className="discography-card__meta">
+                  {listenedTracks} / {totalTracks} songs listened
                 </p>
 
                 <div

@@ -210,28 +210,37 @@ function Album() {
         songsHeard: 0,
         totalSongs: 0,
         totalMinutes: 0,
-        expEarned: 0
+        expEarned: 0,
+        completionPercentage: 0
       };
     }
 
     const songs = selectedAlbum.songs || [];
-    const totalPlays = songs.reduce((total, song) => total + (song.playCount || 0), 0);
-    const songsHeard = songs.filter((song) => (song.playCount || 0) > 0).length;
-    const totalSeconds = songs.reduce(
+    const songsWithProgress = songs.map((song) => ({
+      ...song,
+      playCount: getSongPlayCount(song)
+    }));
+    const totalPlays = songsWithProgress.reduce((total, song) => total + (song.playCount || 0), 0);
+    const songsHeard = songsWithProgress.filter((song) => (song.playCount || 0) > 0).length;
+    const totalSeconds = songsWithProgress.reduce(
       (total, song) => total + ((song.durationSeconds || song.duration || 0) * (song.playCount || 0)),
       0
     );
     const totalMinutes = Math.floor(totalSeconds / 60);
     const expEarned = totalMinutes;
+    const completionPercentage = songsWithProgress.length
+      ? Math.round((songsHeard / songsWithProgress.length) * 100)
+      : Number(selectedAlbum.completionPercentage) || 0;
 
     return {
       totalPlays,
       songsHeard,
       totalSongs: songs.length,
       totalMinutes,
-      expEarned
+      expEarned,
+      completionPercentage
     };
-  }, [selectedAlbum]);
+  }, [selectedAlbum, songProgress]);
 
   async function handlePlayAlbum() {
     const albumTracks = selectedAlbum?.songs || [];
@@ -386,7 +395,7 @@ function Album() {
           ) : selectedAlbum.isSearchPreviewAlbum && !selectedAlbum.songs?.length ? (
             <p>Showing cached search data now. The track list will appear if Spotify allows the album lookup.</p>
           ) : (
-            <p>{selectedAlbum.genre} · {selectedAlbum.completionPercentage}% listened</p>
+            <p>{selectedAlbum.genre} · {albumStats.completionPercentage}% listened</p>
           )}
 
           {albumRetryMessage && !albumLoading && (
