@@ -281,6 +281,7 @@ async function getAllAlbumTracks(albumId, maxTracks = 300) {
     };
 }
 
+
 async function getArtistById(artistId) {
     if (!artistId) {
         throw new Error("Artist ID is required");
@@ -288,6 +289,7 @@ async function getArtistById(artistId) {
 
     return spotifyRequest(`/artists/${encodeURIComponent(artistId)}`);
 }
+
 
 async function getArtistAlbums(artistId, limit = 50, offset = 0) {
     if (!artistId) {

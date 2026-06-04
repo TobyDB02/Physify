@@ -9,7 +9,8 @@ const {
   readLibrary,
   writeLibrary,
   readArtistDiscographyCache,
-  writeArtistDiscographyCache
+  writeArtistDiscographyCache,
+  readGenreTree
 } = require("../services/localJsonDatabaseService");
 
 const router = express.Router();
@@ -90,6 +91,15 @@ router.put("/library", async (req, res) => {
     return res.json(savedLibrary);
   } catch (err) {
     return sendRouteError(res, "Failed to save library data", err);
+  }
+});
+
+router.get("/genre-tree", async (req, res) => {
+  try {
+    const genreTree = await readGenreTree();
+    return res.json(genreTree);
+  } catch (err) {
+    return sendRouteError(res, "Failed to read genre tree", err);
   }
 });
 

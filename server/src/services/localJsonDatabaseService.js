@@ -1,5 +1,3 @@
-
-
 const fs = require("fs/promises");
 const path = require("path");
 
@@ -10,7 +8,8 @@ const FILE_NAMES = {
   stats: "stats.json",
   settings: "settings.json",
   library: "library.json",
-  artistDiscographyCache: "artistDiscographyCache.json"
+  artistDiscographyCache: "artistDiscographyCache.json",
+  genreTree: "genreTree.json"
 };
 
 const FALLBACK_DATA = {
@@ -38,7 +37,8 @@ const FALLBACK_DATA = {
     lastUpdated: null,
     albums: {}
   },
-  artistDiscographyCache: {}
+  artistDiscographyCache: {},
+  genreTree: {}
 };
 
 function getFilePath(fileName) {
@@ -88,9 +88,11 @@ async function writeJsonFile(fileName, data) {
   await ensureDataDirectoryExists();
 
   const filePath = getFilePath(fileName);
+  const temporaryFilePath = `${filePath}.tmp`;
   const jsonData = JSON.stringify(data, null, 2);
 
-  await fs.writeFile(filePath, `${jsonData}\n`, "utf8");
+  await fs.writeFile(temporaryFilePath, `${jsonData}\n`, "utf8");
+  await fs.rename(temporaryFilePath, filePath);
 
   return data;
 }
@@ -142,6 +144,10 @@ async function writeArtistDiscographyCache(data) {
   return writeJsonFile(FILE_NAMES.artistDiscographyCache, data);
 }
 
+async function readGenreTree() {
+  return readJsonFile(FILE_NAMES.genreTree, FALLBACK_DATA.genreTree);
+}
+
 module.exports = {
   FILE_NAMES,
   FALLBACK_DATA,
@@ -156,5 +162,6 @@ module.exports = {
   readLibrary,
   writeLibrary,
   readArtistDiscographyCache,
-  writeArtistDiscographyCache
+  writeArtistDiscographyCache,
+  readGenreTree
 };

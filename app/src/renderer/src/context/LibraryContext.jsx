@@ -2,10 +2,34 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 
 const LibraryContext = createContext(null);
 
+const API_BASE_URL = "http://127.0.0.1:5050/api";
+
+async function readJsonResponse(response, fallbackMessage = "Request failed") {
+  const responseText = await response.text();
+
+  if (!responseText) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    throw new Error(`${fallbackMessage}: server returned invalid JSON: ${responseText.slice(0, 120)}`);
+  }
+}
+
+function buildCacheBustedUrl(path) {
+  return `${API_BASE_URL}${path}?t=${Date.now()}`;
+}
+
 function getFirstBilledArtistName(artistName = "") {
   return String(artistName)
     .split(/,| & | feat\.? | ft\.? | featuring /i)[0]
     .trim() || "Unknown Artist";
+}
+
+function normaliseGenreKey(value = "") {
+  return String(value).toLowerCase().replace(/[^a-z]/g, "");
 }
 
 function normaliseAlbumFromLocalStorage(album = {}) {
@@ -13,6 +37,10 @@ function normaliseAlbumFromLocalStorage(album = {}) {
   const artistName = album.artistName || album.firstBilledArtistName || "Unknown Artist";
   const firstBilledArtistName = album.firstBilledArtistName || getFirstBilledArtistName(artistName);
   const firstBilledArtistId = album.firstBilledArtistId || album.artistId || firstBilledArtistName;
+  const rawGenres = Array.isArray(album.genres) && album.genres.length > 0
+    ? album.genres
+    : [album.genre].filter(Boolean);
+  const genres = Array.from(new Set(rawGenres.map(normaliseGenreKey).filter(Boolean)));
 
   return {
     ...album,
@@ -24,7 +52,8 @@ function normaliseAlbumFromLocalStorage(album = {}) {
     artistId: album.artistId || firstBilledArtistId,
     firstBilledArtistId,
     firstBilledArtistName,
-    genre: album.genre || album.type || "Unknown",
+    genres,
+    genre: genres[0] || normaliseGenreKey(album.type) || "Unknown",
     coverImage: album.coverImage || album.imageUrl || null,
     uri: album.uri || (album.id ? `spotify:album:${album.id}` : null),
     spotifyUrl: album.spotifyUrl || null,
@@ -50,12 +79,17 @@ function buildArtistsFromAlbums(albums = []) {
       name: artistName,
       followed: true,
       genres: [],
-      imageUrl: album.artistImage || null,
+      imageUrl: album.artistImage || album.artistImageUrl || null,
       discographyCompletion: 0,
       albumIds: []
     };
 
     existingArtist.albumIds = Array.from(new Set([...existingArtist.albumIds, album.id]));
+    existingArtist.genres = Array.from(new Set([
+      ...existingArtist.genres,
+      ...(Array.isArray(album.genres) ? album.genres.map(normaliseGenreKey) : []),
+      ...(album.genre && album.genre !== "Unknown" ? [normaliseGenreKey(album.genre)] : [])
+    ].filter(Boolean)));
     artistsById.set(artistId, existingArtist);
   });
 
@@ -69,6 +103,7 @@ function LibraryProvider({ children }) {
   const [albums, setAlbums] = useState([]);
   const [playlists, setPlaylists] = useState([]);
   const [artists, setArtists] = useState([]);
+  const [genreTree, setGenreTree] = useState({});
   const [localLibraryLastUpdated, setLocalLibraryLastUpdated] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOption, setSortOption] = useState("album-name");
@@ -82,8 +117,10 @@ function LibraryProvider({ children }) {
 
   async function loadLocalLibrary() {
     try {
-      const response = await fetch("http://127.0.0.1:5050/api/local-data/library");
-      const savedLibrary = await response.json();
+      const response = await fetch(buildCacheBustedUrl("/local-data/library"), {
+        cache: "no-store"
+      });
+      const savedLibrary = await readJsonResponse(response, "Failed to load local library");
 
       if (!response.ok) {
         throw new Error(savedLibrary.details || savedLibrary.error || "Failed to load local library");
@@ -93,11 +130,32 @@ function LibraryProvider({ children }) {
       setAlbums(localAlbums);
       setArtists(buildArtistsFromAlbums(localAlbums));
       setLocalLibraryLastUpdated(savedLibrary.lastUpdated || null);
+      setLibraryError("");
 
       return localAlbums;
     } catch (err) {
       setLibraryError(err.message);
       return [];
+    }
+  }
+
+  async function loadGenreTree() {
+    try {
+      const response = await fetch(buildCacheBustedUrl("/local-data/genre-tree"), {
+        cache: "no-store"
+      });
+      const loadedGenreTree = await readJsonResponse(response, "Failed to load genre tree");
+
+      if (!response.ok) {
+        throw new Error(loadedGenreTree.details || loadedGenreTree.error || "Failed to load genre tree");
+      }
+
+      setGenreTree(loadedGenreTree || {});
+      return loadedGenreTree || {};
+    } catch (err) {
+      console.error(err);
+      setGenreTree({});
+      return {};
     }
   }
 
@@ -108,7 +166,7 @@ function LibraryProvider({ children }) {
       return albumMap;
     }, {});
 
-    const response = await fetch("http://127.0.0.1:5050/api/local-data/library", {
+    const response = await fetch(`${API_BASE_URL}/local-data/library`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -116,7 +174,7 @@ function LibraryProvider({ children }) {
       })
     });
 
-    const savedLibrary = await response.json();
+    const savedLibrary = await readJsonResponse(response, "Failed to save local library");
 
     if (!response.ok) {
       throw new Error(savedLibrary.details || savedLibrary.error || "Failed to save local library");
@@ -137,14 +195,16 @@ function LibraryProvider({ children }) {
         limit: String(limit)
       });
 
-      const response = await fetch(`http://127.0.0.1:5050/api/albums/saved?${query.toString()}`);
+      const response = await fetch(`${API_BASE_URL}/albums/saved?${query.toString()}`, {
+        cache: "no-store"
+      });
+
+      const data = await readJsonResponse(response, "Failed to load saved albums");
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.details || errorData?.error || "Failed to load saved albums");
+        throw new Error(data?.details || data?.error || "Failed to load saved albums");
       }
 
-      const data = await response.json();
       const spotifyAlbums = (data.albums || []).map(normaliseAlbumFromLocalStorage);
       setAlbums(spotifyAlbums);
       setArtists(buildArtistsFromAlbums(spotifyAlbums));
@@ -165,11 +225,54 @@ function LibraryProvider({ children }) {
     return loadSavedAlbums({ fetchAll: true, limit: 50, saveToLocal: true });
   }
 
+  async function syncLibraryGenres() {
+    if (libraryLoading) return;
+    setLibraryLoading(true);
+    setLibraryError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/albums/sync-genres`, {
+        method: "POST",
+        cache: "no-store"
+      });
+
+      const data = await readJsonResponse(response, "Failed to sync library genres");
+
+      if (!response.ok) {
+        throw new Error(data.details || data.error || "Failed to sync library genres");
+      }
+
+      const rawSyncedAlbums = Array.isArray(data.albums) && data.albums.length > 0
+        ? data.albums
+        : Object.values(data.library?.albums || {});
+      const syncedAlbums = rawSyncedAlbums.map(normaliseAlbumFromLocalStorage);
+
+      if (syncedAlbums.length === 0) {
+        return albums;
+      }
+
+      setAlbums(syncedAlbums);
+      setArtists(buildArtistsFromAlbums(syncedAlbums));
+
+      if (data.library?.lastUpdated) {
+        setLocalLibraryLastUpdated(data.library.lastUpdated);
+      }
+
+      return syncedAlbums;
+    } catch (err) {
+      setLibraryError(err.message);
+      return [];
+    } finally {
+      setLibraryLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (hasLoadedLibrary.current) return;
 
     hasLoadedLibrary.current = true;
     loadLocalLibrary();
+    loadGenreTree();
   }, []);
 
   const filteredAlbums = useMemo(() => {
@@ -247,6 +350,7 @@ function LibraryProvider({ children }) {
       albums,
       playlists,
       artists,
+      genreTree,
       followedArtists,
       filteredAlbums,
       searchQuery,
@@ -259,9 +363,11 @@ function LibraryProvider({ children }) {
       libraryError,
       localLibraryLastUpdated,
       loadLocalLibrary,
+      loadGenreTree,
       saveLocalLibrary,
       loadSavedAlbums,
       loadFullLibrary,
+      syncLibraryGenres,
       setAlbums,
       setPlaylists,
       setArtists,
@@ -279,6 +385,7 @@ function LibraryProvider({ children }) {
       albums,
       playlists,
       artists,
+      genreTree,
       followedArtists,
       filteredAlbums,
       searchQuery,

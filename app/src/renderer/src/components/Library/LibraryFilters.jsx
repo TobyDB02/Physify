@@ -1,22 +1,58 @@
+import { useLibrary } from "../../context/LibraryContext.jsx";
 import "../../styles/library.css";
+
+function normaliseGenreKey(value = "") {
+  return String(value).toLowerCase().replace(/[^a-z]/g, "");
+}
+
+function findGenreLabel(genreTree = {}, targetGenreKey = "") {
+  const normalisedTargetGenreKey = normaliseGenreKey(targetGenreKey);
+
+  for (const [genreKey, genreNode] of Object.entries(genreTree || {})) {
+    if (normaliseGenreKey(genreKey) === normalisedTargetGenreKey) {
+      return genreNode?.name || genreKey;
+    }
+
+    const childLabel = findGenreLabel(genreNode?.children || {}, normalisedTargetGenreKey);
+
+    if (childLabel) {
+      return childLabel;
+    }
+  }
+
+  return null;
+}
+
+function formatGenreFallback(genreKey = "") {
+  if (!genreKey || genreKey === "Unknown") return "Unknown";
+
+  return String(genreKey)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/^./, (letter) => letter.toUpperCase());
+}
 
 function LibraryFilters({
   albums = [],
   viewMode = "grid",
   selectedGenre = "all",
-  selectedGenres = [],
-  isGenreListOpen = false,
   selectedArtistLetter = "all",
   selectedListenStatus = "all",
   onGenreChange,
-  onGenreToggle,
-  onGenreListToggle,
   onArtistLetterChange,
   onListenStatusChange,
   onResetFilters
 }) {
+  const { genreTree = {} } = useLibrary();
   const genres = Array.from(
-    new Set(albums.map((album) => album.genre).filter(Boolean))
+    new Set(
+      albums.flatMap((album) => {
+        const albumGenres = Array.isArray(album.genres) && album.genres.length > 0
+          ? album.genres
+          : [album.genre];
+
+        return albumGenres.map(normaliseGenreKey).filter(Boolean);
+      })
+    )
   ).sort((a, b) => a.localeCompare(b));
 
   const artistLetters = Array.from(
@@ -34,34 +70,7 @@ function LibraryFilters({
       {showGenreToggleList ? (
         <div className="library-filter-group genre-toggle-filter">
           <p className="library-filter-label">Genres</p>
-
-          <button
-            className="genre-toggle-menu-button"
-            type="button"
-            onClick={onGenreListToggle}
-            aria-expanded={isGenreListOpen}
-          >
-            Genres ({selectedGenres.length === 0 ? genres.length : selectedGenres.length})
-          </button>
-
-          {isGenreListOpen && (
-            <div className="genre-toggle-list">
-              {genres.map((genre) => {
-                const isChecked = selectedGenres.length === 0 || selectedGenres.includes(genre);
-
-                return (
-                  <label className="genre-toggle-option" key={genre}>
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => onGenreToggle?.(genre)}
-                    />
-                    <span>{genre}</span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
+          <p className="library-filter-note">Use the genre flow below to browse parent genres and subgenres.</p>
         </div>
       ) : (
         <div className="library-filter-group">
@@ -75,7 +84,7 @@ function LibraryFilters({
             <option value="all">All genres</option>
             {genres.map((genre) => (
               <option value={genre} key={genre}>
-                {genre}
+                {findGenreLabel(genreTree, genre) || formatGenreFallback(genre)}
               </option>
             ))}
           </select>

@@ -5,6 +5,12 @@ const {
   getAlbumTracks
 } = require("../services/spotifyApiService");
 
+const {
+  readLibrary,
+  writeLibrary
+} = require("../services/localJsonDatabaseService");
+const { getLastFmArtistTags } = require("../services/lastfmApiService");
+
 const router = express.Router();
 
 function getFirstBilledArtist(artists = []) {
@@ -55,6 +61,77 @@ function mapSpotifyTrack(track) {
     spotifyUrl: track.external_urls?.spotify || null,
     playCount: 0
   };
+}
+
+
+
+async function getArtistGenreMapForAlbums(albums = []) {
+  const artists = albums.reduce((artistMap, album) => {
+    const artistId = album.firstBilledArtistId || album.artistId || null;
+    const artistName = album.firstBilledArtistName || album.artistName || null;
+    const artistKey = artistId || artistName;
+
+    if (!artistKey || !artistName) return artistMap;
+
+    artistMap.set(artistKey, {
+      id: artistId,
+      name: artistName
+    });
+
+    return artistMap;
+  }, new Map());
+  const artistGenreMap = {};
+  const artistsToSync = Array.from(artists.values());
+
+  console.log(`[albumRoutes] Starting genre sync for ${artistsToSync.length} artist(s).`);
+
+  for (let index = 0; index < artistsToSync.length; index += 1) {
+    const artist = artistsToSync[index];
+
+    console.log(`[albumRoutes] Syncing genres ${index + 1}/${artistsToSync.length}: ${artist.name}`);
+
+    try {
+      const genres = await getLastFmArtistTags(artist.name);
+
+      if (artist.id) {
+        artistGenreMap[artist.id] = genres;
+      }
+
+      artistGenreMap[artist.name] = genres;
+
+      console.log(`[albumRoutes] Synced Last.fm tags ${index + 1}/${artistsToSync.length}: ${artist.name} -> ${genres.length ? genres.join(", ") : "Unknown"}`);
+    } catch (err) {
+      console.log(`[albumRoutes] Genre sync skipped ${artist.name}: ${err.message}`);
+
+      if (artist.id) {
+        artistGenreMap[artist.id] = [];
+      }
+
+      artistGenreMap[artist.name] = [];
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+
+  console.log("[albumRoutes] Genre sync finished.");
+  return artistGenreMap;
+}
+
+function enrichAlbumsWithArtistGenres(albums = [], artistGenreMap = {}) {
+  return albums.map((album) => {
+    const artistGenres = artistGenreMap[album.firstBilledArtistId] ||
+      artistGenreMap[album.artistId] ||
+      artistGenreMap[album.firstBilledArtistName] ||
+      artistGenreMap[album.artistName] ||
+      [];
+
+    return {
+      ...album,
+      genres: artistGenres,
+      genre: artistGenres[0] || album.genre || "Unknown"
+    };
+  });
 }
 
 function isLocalPacingError(message = "") {
@@ -131,6 +208,51 @@ router.get("/saved", async (req, res) => {
       error: "Failed to fetch saved Spotify albums",
       details: err.message,
       retryAfterSeconds: getRetrySecondsFromMessage(err.message)
+    });
+  }
+});
+
+router.post("/sync-genres", async (req, res) => {
+  try {
+    const library = await readLibrary();
+    const savedAlbums = library.albums || {};
+    const albumList = Array.isArray(savedAlbums)
+      ? savedAlbums
+      : Object.values(savedAlbums);
+
+    if (albumList.length === 0) {
+      return res.json({
+        total: 0,
+        albums: [],
+        message: "No local library albums found to sync genres for."
+      });
+    }
+
+    const artistGenreMap = await getArtistGenreMapForAlbums(albumList);
+    const enrichedAlbums = enrichAlbumsWithArtistGenres(albumList, artistGenreMap);
+    const enrichedAlbumsById = enrichedAlbums.reduce((albumMap, album) => {
+      const albumId = album.id || album.albumId || album.uri || album.title || album.name;
+
+      if (!albumId) return albumMap;
+
+      albumMap[albumId] = album;
+      return albumMap;
+    }, {});
+
+    const savedLibrary = await writeLibrary({
+      ...library,
+      albums: enrichedAlbumsById
+    });
+
+    return res.json({
+      total: enrichedAlbums.length,
+      albums: enrichedAlbums,
+      library: savedLibrary
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to sync Spotify artist genres",
+      details: err.message
     });
   }
 });

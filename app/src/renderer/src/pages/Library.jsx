@@ -18,6 +18,7 @@ function Library() {
     libraryLoading,
     libraryError,
     loadFullLibrary,
+    syncLibraryGenres,
     showAlbumNames,
     showArtistNames,
     updateSearchQuery,
@@ -25,6 +26,7 @@ function Library() {
     updateViewMode,
     setAlbumsPerRow,
     setShowAlbumNames,
+
     setShowArtistNames
   } = useLibrary();
 
@@ -33,6 +35,7 @@ function Library() {
   const [isGenreListOpen, setIsGenreListOpen] = useState(false);
   const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
   const [selectedListenStatus, setSelectedListenStatus] = useState("all");
+  const [selectedCoverFlowAlbumId, setSelectedCoverFlowAlbumId] = useState(null);
 
   const libraryCooldownMs = 24 * 60 * 60 * 1000;
   const [lastLibraryUpdateAt, setLastLibraryUpdateAt] = useState(() => {
@@ -50,10 +53,13 @@ function Library() {
 
   const libraryFilterAlbums = useMemo(() => {
     return filteredAlbums.filter((album) => {
+      const albumGenres = Array.isArray(album.genres) && album.genres.length > 0
+        ? album.genres
+        : [album.genre].filter(Boolean);
       const matchesGenre =
         viewMode === "genre-flow"
-          ? selectedGenres.length === 0 || selectedGenres.includes(album.genre)
-          : selectedGenre === "all" || album.genre === selectedGenre;
+          ? selectedGenres.length === 0 || albumGenres.some((genre) => selectedGenres.includes(genre))
+          : selectedGenre === "all" || albumGenres.includes(selectedGenre);
       const artistFirstLetter = album.artistName?.trim()?.charAt(0)?.toUpperCase();
       const matchesArtistLetter = selectedArtistLetter === "all" || artistFirstLetter === selectedArtistLetter;
 
@@ -67,6 +73,23 @@ function Library() {
       return matchesGenre && matchesArtistLetter && matchesListenStatus;
     });
   }, [filteredAlbums, selectedGenre, selectedGenres, selectedArtistLetter, selectedListenStatus, viewMode]);
+
+  useEffect(() => {
+    if (viewMode !== "cover-flow") return;
+
+    if (libraryFilterAlbums.length === 0) {
+      setSelectedCoverFlowAlbumId(null);
+      return;
+    }
+
+    const selectedAlbumStillVisible = libraryFilterAlbums.some((album) => {
+      return album.id === selectedCoverFlowAlbumId;
+    });
+
+    if (!selectedAlbumStillVisible) {
+      setSelectedCoverFlowAlbumId(libraryFilterAlbums[0].id);
+    }
+  }, [libraryFilterAlbums, selectedCoverFlowAlbumId, viewMode]);
 
   useEffect(() => {
     const countdownTimer = window.setInterval(() => {
@@ -112,6 +135,18 @@ function Library() {
     setCurrentTime(updateStartedAt);
 
     await loadLibraryFunction();
+  }
+
+  async function handleGenreSync() {
+    if (libraryLoading || isRateLimitError || filteredAlbums.length === 0) return;
+
+    const confirmed = window.confirm(
+      "Syncing genres uses additional Spotify API requests. Continue?"
+    );
+
+    if (!confirmed) return;
+
+    await syncLibraryGenres();
   }
 
   function toggleGenreFilter(genre) {
@@ -203,6 +238,15 @@ function Library() {
         <button
           className="secondary-button"
           type="button"
+          onClick={handleGenreSync}
+          disabled={libraryLoading || isRateLimitError || filteredAlbums.length === 0}
+        >
+          Sync Genres
+        </button>
+
+        <button
+          className="secondary-button"
+          type="button"
           onClick={() => navigate("/albums/5ra51AaWF3iVebyhlZ1aqq")}
         >
           Open Test Album
@@ -214,7 +258,7 @@ function Library() {
           </p>
         )}
 
-        {libraryLoading && <p className="library-loading-message">Loading Spotify library...</p>}
+        {libraryLoading && <p className="library-loading-message">Loading Spotify data...</p>}
         {libraryError && (
           <p className="library-error">
             {isRateLimitError
@@ -265,7 +309,11 @@ function Library() {
         <h2>Albums - {libraryFilterAlbums.length}</h2>
 
         {viewMode === "cover-flow" ? (
-          <CoverFlow albums={libraryFilterAlbums} />
+          <CoverFlow
+            albums={libraryFilterAlbums}
+            selectedAlbumId={selectedCoverFlowAlbumId}
+            onAlbumSelect={(album) => setSelectedCoverFlowAlbumId(album.id)}
+          />
         ) : viewMode === "genre-flow" ? (
           <GenreFlow albums={libraryFilterAlbums} />
         ) : (
