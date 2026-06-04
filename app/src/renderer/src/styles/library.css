@@ -29,6 +29,78 @@
   min-width: 180px;
 }
 
+.sync-genres-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  margin-left: 14px;
+}
+
+.sync-genres-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--sync-progress, 0%);
+  background: #1db954;
+  z-index: -1;
+  transition: width 0.35s ease;
+}
+
+.sync-genres-button span {
+  position: relative;
+  z-index: 1;
+}
+
+.sync-genres-button.syncing {
+  border-color: #1db954;
+}
+
+.load-library-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+}
+
+.primary-button.load-library-button.cooling-down,
+.primary-button.load-library-button.cooling-down:disabled {
+  background: rgba(29, 185, 84, 0.16) !important;
+  color: #fff;
+  opacity: 1;
+}
+
+.load-library-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: #1db954;
+  z-index: 1;
+  transition: width 0.35s ease;
+}
+
+.load-library-button.cooling-down::before {
+  width: var(--library-cooldown-progress, 0%);
+}
+
+.load-library-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(29, 185, 84, 0.16);
+  z-index: 0;
+}
+
+.load-library-button span {
+  position: relative;
+  z-index: 3;
+}
+
+.load-library-button.cooling-down {
+  border-color: rgba(29, 185, 84, 0.55);
+  opacity: 1;
+}
+
 .library-display-options {
   display: flex;
   flex-wrap: wrap;

@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useLibrary } from "../context/LibraryContext.jsx";
+
 import CoverFlow from "../components/Library/CoverFlow";
 import AlbumGrid from "../components/Library/AlbumGrid";
 import GenreFlow from "../components/Library/GenreFlow";
 import LibraryFilters from "../components/Library/LibraryFilters";
 import "../styles/library.css";
 
+const GENRE_SYNC_STATUS_KEY = "physifyGenreSyncStatus";
+const GENRE_SYNC_MS_PER_ARTIST = 1000;
+
 function Library() {
-  const navigate = useNavigate();
   const {
     filteredAlbums,
     searchQuery,
@@ -36,6 +38,18 @@ function Library() {
   const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
   const [selectedListenStatus, setSelectedListenStatus] = useState("all");
   const [selectedCoverFlowAlbumId, setSelectedCoverFlowAlbumId] = useState(null);
+  const [isGenreSyncing, setIsGenreSyncing] = useState(() => {
+    const storedSyncStatus = window.localStorage.getItem(GENRE_SYNC_STATUS_KEY);
+    if (!storedSyncStatus) return false;
+
+    try {
+      const parsedSyncStatus = JSON.parse(storedSyncStatus);
+      return parsedSyncStatus.status === "syncing";
+    } catch {
+      return false;
+    }
+  });
+  const [genreSyncProgress, setGenreSyncProgress] = useState(0);
 
   const libraryCooldownMs = 24 * 60 * 60 * 1000;
   const [lastLibraryUpdateAt, setLastLibraryUpdateAt] = useState(() => {
@@ -50,6 +64,9 @@ function Library() {
   const libraryCooldownRemainingMs = Math.max(libraryCooldownEndsAt - currentTime, 0);
   const isLibraryCooldownActive = libraryCooldownRemainingMs > 0;
   const libraryCooldownText = formatCooldownTime(libraryCooldownRemainingMs);
+  const libraryCooldownProgress = isLibraryCooldownActive
+    ? Math.min(((currentTime - lastLibraryUpdateAt) / libraryCooldownMs) * 100, 100)
+    : 0;
 
   const libraryFilterAlbums = useMemo(() => {
     return filteredAlbums.filter((album) => {
@@ -73,6 +90,14 @@ function Library() {
       return matchesGenre && matchesArtistLetter && matchesListenStatus;
     });
   }, [filteredAlbums, selectedGenre, selectedGenres, selectedArtistLetter, selectedListenStatus, viewMode]);
+
+  const genreSyncArtistCount = useMemo(() => {
+    const artistNames = filteredAlbums
+      .map((album) => album.artistName?.trim())
+      .filter(Boolean);
+
+    return new Set(artistNames).size;
+  }, [filteredAlbums]);
 
   useEffect(() => {
     if (viewMode !== "cover-flow") return;
@@ -100,6 +125,42 @@ function Library() {
       window.clearInterval(countdownTimer);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isGenreSyncing) return undefined;
+
+    function updateStoredGenreSyncProgress() {
+      const storedSyncStatus = window.localStorage.getItem(GENRE_SYNC_STATUS_KEY);
+
+      if (!storedSyncStatus) {
+        setIsGenreSyncing(false);
+        setGenreSyncProgress(0);
+        return;
+      }
+
+      try {
+        const parsedSyncStatus = JSON.parse(storedSyncStatus);
+        const startedAt = Number(parsedSyncStatus.startedAt || Date.now());
+        const estimatedDurationMs = Number(parsedSyncStatus.estimatedDurationMs || GENRE_SYNC_MS_PER_ARTIST);
+        const elapsedMs = Date.now() - startedAt;
+        const estimatedProgress = (elapsedMs / estimatedDurationMs) * 100;
+
+        setGenreSyncProgress(Math.min(estimatedProgress, 96));
+      } catch {
+        window.localStorage.removeItem(GENRE_SYNC_STATUS_KEY);
+        setIsGenreSyncing(false);
+        setGenreSyncProgress(0);
+      }
+    }
+
+    updateStoredGenreSyncProgress();
+
+    const syncProgressTimer = window.setInterval(updateStoredGenreSyncProgress, 100);
+
+    return () => {
+      window.clearInterval(syncProgressTimer);
+    };
+  }, [isGenreSyncing]);
 
   function formatCooldownTime(milliseconds) {
     if (milliseconds <= 0) return "0s";
@@ -138,7 +199,7 @@ function Library() {
   }
 
   async function handleGenreSync() {
-    if (libraryLoading || isRateLimitError || filteredAlbums.length === 0) return;
+    if (libraryLoading || isRateLimitError || filteredAlbums.length === 0 || isGenreSyncing) return;
 
     const confirmed = window.confirm(
       "Syncing genres uses additional Spotify API requests. Continue?"
@@ -146,7 +207,33 @@ function Library() {
 
     if (!confirmed) return;
 
-    await syncLibraryGenres();
+    const estimatedSyncDurationMs = Math.max(genreSyncArtistCount, 1) * GENRE_SYNC_MS_PER_ARTIST;
+    const syncStartedAt = Date.now();
+
+    window.localStorage.setItem(
+      GENRE_SYNC_STATUS_KEY,
+      JSON.stringify({
+        status: "syncing",
+        startedAt: syncStartedAt,
+        estimatedDurationMs: estimatedSyncDurationMs
+      })
+    );
+
+    setIsGenreSyncing(true);
+    setGenreSyncProgress(0);
+
+    try {
+      await syncLibraryGenres();
+      setGenreSyncProgress(100);
+    } finally {
+      window.localStorage.removeItem(GENRE_SYNC_STATUS_KEY);
+      setGenreSyncProgress(100);
+
+      window.setTimeout(() => {
+        setIsGenreSyncing(false);
+        setGenreSyncProgress(0);
+      }, 650);
+    }
   }
 
   function toggleGenreFilter(genre) {
@@ -227,29 +314,23 @@ function Library() {
 
       <section className="library-load-actions" aria-label="Spotify library loading options">
         <button
-          className="primary-button"
+          className={`primary-button load-library-button${isLibraryCooldownActive ? " cooling-down" : ""}`}
           type="button"
           onClick={() => handleLibraryUpdate(loadFullLibrary)}
           disabled={libraryLoading || isRateLimitError || isLibraryCooldownActive}
+          style={{ "--library-cooldown-progress": `${libraryCooldownProgress}%` }}
         >
-          Load Full Library
+          <span>Load Full Library</span>
         </button>
 
         <button
-          className="secondary-button"
+          className={`secondary-button sync-genres-button${isGenreSyncing ? " syncing" : ""}`}
           type="button"
           onClick={handleGenreSync}
-          disabled={libraryLoading || isRateLimitError || filteredAlbums.length === 0}
+          disabled={libraryLoading || isRateLimitError || filteredAlbums.length === 0 || isGenreSyncing}
+          style={{ "--sync-progress": `${genreSyncProgress}%` }}
         >
-          Sync Genres
-        </button>
-
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => navigate("/albums/5ra51AaWF3iVebyhlZ1aqq")}
-        >
-          Open Test Album
+          <span>{isGenreSyncing ? "Syncing..." : "Sync Genres"}</span>
         </button>
 
         {isLibraryCooldownActive && (
