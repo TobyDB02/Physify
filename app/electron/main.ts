@@ -25,6 +25,59 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 
 
 let win: BrowserWindow | null
 
+const SPOTIFY_DESKTOP_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
+function isSpotifyElectronUrl(url: string) {
+  return url.startsWith('http://127.0.0.1:5050/api/spotify/login') ||
+    url.startsWith('http://127.0.0.1:5050/api/spotify/callback') ||
+    url.startsWith('https://accounts.spotify.com/')
+}
+
+function isSpotifyWebPlayerUrl(url: string) {
+  return url.startsWith('https://open.spotify.com/')
+}
+
+function getSpotifyAppUri(url: string) {
+  try {
+    const spotifyUrl = new URL(url)
+    const [type, id] = spotifyUrl.pathname.split('/').filter(Boolean)
+
+    if (!type || !id) {
+      return 'spotify:'
+    }
+
+    const supportedSpotifyTypes = new Set([
+      'album',
+      'artist',
+      'episode',
+      'playlist',
+      'show',
+      'track',
+    ])
+
+    if (!supportedSpotifyTypes.has(type)) {
+      return 'spotify:'
+    }
+
+    return `spotify:${type}:${id}`
+  } catch {
+    return 'spotify:'
+  }
+}
+
+async function openSpotifyAppOrWebPlayer(url: string) {
+  if (!isSpotifyWebPlayerUrl(url)) {
+    await shell.openExternal(url)
+    return
+  }
+
+  try {
+    await shell.openExternal(getSpotifyAppUri(url))
+  } catch {
+    await shell.openExternal(url)
+  }
+}
+
 function runCommand(command: string, args: string[]) {
   return new Promise<void>((resolve, reject) => {
     execFile(command, args, (error) => {
@@ -99,9 +152,82 @@ function createWindow() {
     },
   })
 
+  win.webContents.setUserAgent(SPOTIFY_DESKTOP_USER_AGENT)
+
   // Test active push message to Renderer-process.
   win.webContents.on('did-finish-load', () => {
     win?.webContents.send('main-process-message', (new Date).toLocaleString())
+  })
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isSpotifyWebPlayerUrl(url)) {
+      void openSpotifyAppOrWebPlayer(url)
+      return { action: 'deny' }
+    }
+
+    if (!isSpotifyElectronUrl(url)) {
+      shell.openExternal(url)
+      return { action: 'deny' }
+    }
+
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        width: 1280,
+        height: 720,
+        webPreferences: {
+          preload: path.join(__dirname, 'preload.mjs'),
+        },
+      },
+    }
+  })
+
+  win.webContents.on('did-create-window', (childWindow) => {
+    childWindow.webContents.setUserAgent(SPOTIFY_DESKTOP_USER_AGENT)
+
+    childWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (isSpotifyWebPlayerUrl(url)) {
+        void openSpotifyAppOrWebPlayer(url)
+        return { action: 'deny' }
+      }
+
+      if (!isSpotifyElectronUrl(url)) {
+        shell.openExternal(url)
+        return { action: 'deny' }
+      }
+
+      return { action: 'allow' }
+    })
+
+    childWindow.webContents.on('will-navigate', (event, url) => {
+      if (isSpotifyElectronUrl(url)) return
+
+      if (isSpotifyWebPlayerUrl(url)) {
+        event.preventDefault()
+        void openSpotifyAppOrWebPlayer(url)
+        return
+      }
+
+      event.preventDefault()
+      shell.openExternal(url)
+    })
+  })
+
+  win.webContents.on('will-navigate', (event, url) => {
+    const isAppUrl = VITE_DEV_SERVER_URL
+      ? url.startsWith(VITE_DEV_SERVER_URL)
+      : url.startsWith('file://')
+
+    if (isAppUrl || isSpotifyElectronUrl(url)) return
+
+    if (isSpotifyWebPlayerUrl(url)) {
+      event.preventDefault()
+      void openSpotifyAppOrWebPlayer(url)
+      return
+    }
+
+    event.preventDefault()
+    shell.openExternal(url)
   })
 
   if (VITE_DEV_SERVER_URL) {
@@ -132,6 +258,11 @@ app.on('activate', () => {
 
 app.whenReady().then(() => {
   ipcMain.handle('open-external', async (_event, url: string) => {
+    if (isSpotifyWebPlayerUrl(url)) {
+      await openSpotifyAppOrWebPlayer(url)
+      return
+    }
+
     await shell.openExternal(url)
   })
 

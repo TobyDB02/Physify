@@ -21,9 +21,6 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
 })
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  openExternal(url: string) {
-    return ipcRenderer.invoke('open-external', url)
-  },
   mediaPlayPause() {
     return ipcRenderer.invoke('media-play-pause')
   },
@@ -32,5 +29,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   mediaPrevious() {
     return ipcRenderer.invoke('media-previous')
+  },
+  openExternal(url: string) {
+    return ipcRenderer.invoke('open-external', url)
   }
 })

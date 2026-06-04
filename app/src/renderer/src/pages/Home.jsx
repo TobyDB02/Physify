@@ -27,11 +27,29 @@ function Home() {
     setConnectionError("");
 
     try {
-      const profileResponse = await fetch("http://127.0.0.1:5050/api/spotify/me");
+      const statusResponse = await fetch("http://127.0.0.1:5050/api/spotify/status", {
+        cache: "no-store"
+      });
+
+      if (statusResponse.ok) {
+        const statusData = await statusResponse.json();
+
+        if (!statusData.connected) {
+          setSpotifyProfile(null);
+          setSpotifyDevices([]);
+          disconnectSpotify();
+          return;
+        }
+      }
+
+      const profileResponse = await fetch("http://127.0.0.1:5050/api/spotify/me", {
+        cache: "no-store"
+      });
 
       if (!profileResponse.ok) {
         setSpotifyProfile(null);
         setSpotifyDevices([]);
+        disconnectSpotify();
         return;
       }
 
@@ -39,7 +57,9 @@ function Home() {
       setSpotifyProfile(profileData);
       connectSpotify();
 
-      const devicesResponse = await fetch("http://127.0.0.1:5050/api/spotify/devices");
+      const devicesResponse = await fetch("http://127.0.0.1:5050/api/spotify/devices", {
+        cache: "no-store"
+      });
 
       if (devicesResponse.ok) {
         const devicesData = await devicesResponse.json();
@@ -49,6 +69,7 @@ function Home() {
       setConnectionError(err.message);
       setSpotifyProfile(null);
       setSpotifyDevices([]);
+      disconnectSpotify();
     } finally {
       setConnectionLoading(false);
     }
@@ -70,6 +91,24 @@ function Home() {
 
   useEffect(() => {
     refreshSpotifyConnection();
+
+    function handleWindowFocus() {
+      refreshSpotifyConnection();
+    }
+
+    function handleVisibilityChange() {
+      if (!document.hidden) {
+        refreshSpotifyConnection();
+      }
+    }
+
+    window.addEventListener("focus", handleWindowFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, []);
 
   async function handleDisconnectSpotify() {
@@ -94,7 +133,7 @@ function Home() {
       return;
     }
 
-    window.open(spotifyWebPlayerUrl, "_blank", "noopener,noreferrer");
+    window.location.href = spotifyWebPlayerUrl;
   }
 
   return (

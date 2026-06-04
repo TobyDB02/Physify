@@ -1,5 +1,8 @@
 const genreTree = require("../data/genreTree.json");
 
+const artistTagCache = new Map();
+const ARTIST_TAG_CACHE_MS = 60 * 60 * 1000;
+
 function getLastFmApiKey() {
   return process.env.LASTFM_API_KEY || "";
 }
@@ -60,7 +63,7 @@ const genreAliases = new Map([
   ["electronical", "electronic"],
   ["electro", "electro"],
   ["synthpop", "synthpop"],
-  ["dream pop", "dreampop"]
+  ["dreampop", "dreampop"]
 ]);
 
 function resolveRecognisedGenreKey(tagName = "") {
@@ -74,6 +77,19 @@ function isUsefulLastFmTag(tagName = "") {
 }
 
 async function getLastFmArtistTags(artistName) {
+  const normalisedArtistName = String(artistName || "").trim();
+
+  if (!normalisedArtistName) {
+    return [];
+  }
+
+  const cacheKey = normalisedArtistName.toLowerCase();
+  const cachedArtistTags = artistTagCache.get(cacheKey);
+
+  if (cachedArtistTags && Date.now() - cachedArtistTags.cachedAt < ARTIST_TAG_CACHE_MS) {
+    return cachedArtistTags.tags;
+  }
+
   const apiKey = getLastFmApiKey();
 
   if (!apiKey) {
@@ -82,7 +98,7 @@ async function getLastFmArtistTags(artistName) {
 
   const params = new URLSearchParams({
     method: "artist.getInfo",
-    artist: artistName,
+    artist: normalisedArtistName,
     api_key: apiKey,
     format: "json",
     autocorrect: "1"
@@ -96,10 +112,17 @@ async function getLastFmArtistTags(artistName) {
 
   const tags = data.artist?.tags?.tag || [];
 
-  return [...new Set(tags
+  const resolvedTags = [...new Set(tags
     .map((tag) => resolveRecognisedGenreKey(tag.name))
     .filter(Boolean))]
     .slice(0, 5);
+
+  artistTagCache.set(cacheKey, {
+    cachedAt: Date.now(),
+    tags: resolvedTags
+  });
+
+  return resolvedTags;
 }
 
 module.exports = {

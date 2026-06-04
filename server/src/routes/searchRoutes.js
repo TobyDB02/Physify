@@ -1,5 +1,6 @@
 const express = require("express");
 const { searchSpotify } = require("../services/spotifyApiService");
+const { getLastFmArtistTags } = require("../services/lastfmApiService");
 
 const router = express.Router();
 
@@ -29,6 +30,34 @@ function mapSpotifyArtist(artist) {
     spotifyUrl: artist.external_urls?.spotify || null,
     uri: artist.uri
   };
+}
+
+async function enrichArtistsWithLastFmGenres(artists = []) {
+  const mappedArtists = artists.map(mapSpotifyArtist);
+  const artistsToEnrich = mappedArtists.slice(0, 10);
+
+  const enrichedArtists = await Promise.allSettled(
+    artistsToEnrich.map(async (artist) => {
+      const lastFmGenres = await getLastFmArtistTags(artist.name);
+
+      return {
+        ...artist,
+        genres: Array.isArray(lastFmGenres) && lastFmGenres.length > 0
+          ? lastFmGenres
+          : artist.genres
+      };
+    })
+  );
+
+  const enrichedArtistMap = new Map();
+
+  enrichedArtists.forEach((result) => {
+    if (result.status === "fulfilled") {
+      enrichedArtistMap.set(result.value.id, result.value);
+    }
+  });
+
+  return mappedArtists.map((artist) => enrichedArtistMap.get(artist.id) || artist);
 }
 
 function mapSpotifyTrack(track) {
@@ -80,10 +109,11 @@ router.get("/", async (req, res) => {
 
   try {
     const data = await searchSpotify(query, type, limit);
+    const artists = await enrichArtistsWithLastFmGenres(data.artists?.items || []);
 
     return res.json({
       albums: data.albums?.items?.map(mapSpotifyAlbum) || [],
-      artists: data.artists?.items?.map(mapSpotifyArtist) || [],
+      artists,
       tracks: data.tracks?.items?.map(mapSpotifyTrack) || []
     });
   } catch (err) {

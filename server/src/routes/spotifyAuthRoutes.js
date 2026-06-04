@@ -115,6 +115,8 @@ router.get("/callback", async (req, res) => {
       });
     }
     saveTokens(tokenData);
+    storedState = null;
+    storedCodeVerifier = null;
     return res.send(`
       <!doctype html>
       <html lang="en">
@@ -125,7 +127,8 @@ router.get("/callback", async (req, res) => {
         <body style="font-family: system-ui, sans-serif; background: #121212; color: #fff; display: grid; place-items: center; min-height: 100vh; margin: 0;">
           <main style="text-align: center; max-width: 420px; padding: 24px;">
             <h1>Spotify connected</h1>
-            <p>This window will close automatically.</p>
+            <p>You can return to Physify now.</p>
+            <p style="color: #aaa; font-size: 0.95rem;">If this window does not close automatically, you can close it manually.</p>
           </main>
 
           <script>
@@ -135,7 +138,7 @@ router.get("/callback", async (req, res) => {
 
             setTimeout(() => {
               window.close();
-            }, 800);
+            }, 1200);
           </script>
         </body>
       </html>
@@ -143,6 +146,21 @@ router.get("/callback", async (req, res) => {
   } catch (err) {
     return res.status(500).json({
       error: "Spotify token request failed",
+      details: err.message
+    });
+  }
+});
+
+router.get("/status", async (req, res) => {
+  try {
+    const accessToken = await getValidAccessToken();
+
+    return res.json({
+      connected: Boolean(accessToken)
+    });
+  } catch (err) {
+    return res.json({
+      connected: false,
       details: err.message
     });
   }
