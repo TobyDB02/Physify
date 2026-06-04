@@ -38,6 +38,7 @@ function Library() {
   const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
   const [selectedListenStatus, setSelectedListenStatus] = useState("all");
   const [selectedCoverFlowAlbumId, setSelectedCoverFlowAlbumId] = useState(null);
+  const [visibleAlbumCount, setVisibleAlbumCount] = useState(0);
   const [isGenreSyncing, setIsGenreSyncing] = useState(() => {
     const storedSyncStatus = window.localStorage.getItem(GENRE_SYNC_STATUS_KEY);
     if (!storedSyncStatus) return false;
@@ -387,8 +388,7 @@ function Library() {
 
 
       <section className="library-placeholder-section">
-        <h2>Albums - {libraryFilterAlbums.length}</h2>
-
+        <h2>Albums - {viewMode === "grid" && visibleAlbumCount > 0 ? visibleAlbumCount : libraryFilterAlbums.length}</h2>
         {viewMode === "cover-flow" ? (
           <CoverFlow
             albums={libraryFilterAlbums}
@@ -403,6 +403,7 @@ function Library() {
             albumsPerRow={albumsPerRow}
             showAlbumNames={showAlbumNames}
             showArtistNames={showArtistNames}
+            onVisibleAlbumCountChange={setVisibleAlbumCount}
           />
         )}
       </section>

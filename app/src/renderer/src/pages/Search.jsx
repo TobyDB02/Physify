@@ -29,9 +29,20 @@ function Search() {
     const trimmedQuery = query.trim();
 
     if (!trimmedQuery) {
-      setSearchResults({ albums: [], artists: [], songs: [] });
-      setSearchError("");
-      setSearchLoading(false);
+      const hasResults = searchResults.albums.length + searchResults.artists.length + searchResults.songs.length > 0;
+
+      if (hasResults) {
+        setSearchResults({ albums: [], artists: [], songs: [] });
+      }
+
+      if (searchError) {
+        setSearchError("");
+      }
+
+      if (searchLoading) {
+        setSearchLoading(false);
+      }
+
       return;
     }
 
