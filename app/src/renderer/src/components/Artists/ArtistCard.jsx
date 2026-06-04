@@ -35,13 +35,15 @@ function ArtistCard({ artist, onFollow, onUnfollow }) {
         <p>Genres: {artist.genres.join(", ")}</p>
         <p>Discography listened: {artist.discographyCompletion}%</p>
 
-        <button
-          className={artist.followed ? "secondary-button" : "primary-button"}
-          type="button"
-          onClick={handleFollowToggle}
-        >
-          {artist.followed ? "Unfollow" : "Follow Artist"}
-        </button>
+        <div className="artist-card-actions">
+          <button
+            className={artist.followed ? "secondary-button" : "primary-button"}
+            type="button"
+            onClick={handleFollowToggle}
+          >
+            {artist.followed ? "Unfollow" : "Follow Artist"}
+          </button>
+        </div>
       </div>
     </article>
   );

@@ -20,7 +20,7 @@ function getNumberOrFallback(value, fallbackValue = 0) {
   return Number.isFinite(numericValue) ? numericValue : fallbackValue;
 }
 
-function ArtistProgressCard({ artist, onViewDiscography }) {
+function ArtistProgressCard({ artist, onViewDiscography, viewDiscographyLabel = "Sync Discography" }) {
   const { artistProgress, albumProgress, songProgress } = useProgression();
 
   if (!artist) {
@@ -167,8 +167,9 @@ function ArtistProgressCard({ artist, onViewDiscography }) {
           type="button"
           onClick={() => onViewDiscography?.(artist)}
           disabled={!onViewDiscography}
+          aria-disabled={!onViewDiscography}
         >
-          View tracked albums
+          {viewDiscographyLabel}
         </button>
       </div>
     </section>

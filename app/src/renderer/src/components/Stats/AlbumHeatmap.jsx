@@ -1,5 +1,5 @@
 import { useProgression } from "../../context/ProgressionContext.jsx";
-import "../../styles/library.css";
+import "../../styles/stats.css";
 
 function getSongId(song) {
   return song.id || song.uri || song.title;
@@ -11,6 +11,16 @@ function getSongPlayCount(song, songProgress) {
   if (!songId) return song.playCount || 0;
 
   return songProgress[songId]?.playCount || song.playCount || 0;
+}
+
+export function getAlbumHeatmapLevel(playCount = 0) {
+  if (playCount >= 20) return 5;
+  if (playCount >= 10) return 4;
+  if (playCount >= 5) return 3;
+  if (playCount >= 2) return 2;
+  if (playCount >= 1) return 1;
+
+  return 0;
 }
 
 function AlbumHeatmap({ album }) {
@@ -28,18 +38,6 @@ function AlbumHeatmap({ album }) {
     ...song,
     playCount: getSongPlayCount(song, songProgress)
   }));
-  const highestPlayCount = Math.max(...songs.map((song) => song.playCount || 0), 1);
-
-  function getHeatLevel(playCount = 0) {
-    if (playCount === 0) return 0;
-
-    const percentage = playCount / highestPlayCount;
-
-    if (percentage <= 0.25) return 1;
-    if (percentage <= 0.5) return 2;
-    if (percentage <= 0.75) return 3;
-    return 4;
-  }
 
   return (
     <section className="album-heatmap" aria-label={`${album.title} listening heatmap`}>
@@ -61,7 +59,7 @@ function AlbumHeatmap({ album }) {
       ) : (
         <div className="album-heatmap-grid">
           {songs.map((song, index) => {
-            const heatLevel = getHeatLevel(song.playCount);
+            const heatLevel = getAlbumHeatmapLevel(song.playCount);
 
             return (
               <article className={`album-heatmap-cell heat-${heatLevel}`} key={getSongId(song)}>
@@ -83,6 +81,7 @@ function AlbumHeatmap({ album }) {
         <div className="legend-cell heat-2" />
         <div className="legend-cell heat-3" />
         <div className="legend-cell heat-4" />
+        <div className="legend-cell heat-5" />
         <span>Most played</span>
       </div>
     </section>

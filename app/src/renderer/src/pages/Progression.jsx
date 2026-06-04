@@ -4,6 +4,7 @@ import LevelBadge from "../components/Progression/LevelBadge";
 import ArtistProgressCard from "../components/Progression/ArtistProgressCard";
 import DiscographyProgressionGrid from "../components/Progression/DiscographyProgressionGrid";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useProgression } from "../context/ProgressionContext.jsx";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/progression.css";
@@ -165,6 +166,7 @@ function saveFullDiscographyUsage(nextUsage) {
 function Progression() {
   const progression = useProgression();
   const { currentTrack } = usePlayer();
+  const navigate = useNavigate();
   const [artistDiscography, setArtistDiscography] = useState(null);
   const [artistDiscographyError, setArtistDiscographyError] = useState("");
   const [isLoadingArtistDiscography, setIsLoadingArtistDiscography] = useState(false);
@@ -174,6 +176,8 @@ function Progression() {
   const loadingDiscographyKeyRef = useRef("");
   const failedDiscographyRequestsRef = useRef({});
   const [manualSelectedArtist, setManualSelectedArtist] = useState(null);
+  const [isConfirmingDiscographySync, setIsConfirmingDiscographySync] = useState(false);
+  const [showSyncedArtistsOnly, setShowSyncedArtistsOnly] = useState(false);
 
   const {
     milestones = [],
@@ -394,9 +398,14 @@ function Progression() {
     });
 
     const cachedDiscography = getArtistCacheEntry(artistDiscographyCache, artist.id, artist.name);
+    const hasSyncedDiscography = hasFullDiscographyData(cachedDiscography);
 
-    const totalAlbums = Number(cachedDiscography?.totalAlbums) || artistAlbumIds.size || artistAlbums.length || 0;
-    const totalSongs = Number(cachedDiscography?.totalSongs) || artistSongs.length || 0;
+    const totalAlbums = hasSyncedDiscography
+      ? Number(cachedDiscography?.totalAlbums) || 0
+      : 0;
+    const totalSongs = hasSyncedDiscography
+      ? Number(cachedDiscography?.totalSongs ?? cachedDiscography?.totalTracks) || 0
+      : 0;
     const listenedAlbums = artistAlbumIds.size;
     const listenedSongs = artistSongs.filter((song) => Number(song.playCount) > 0).length;
     const albumPercentage = totalAlbums > 0 ? Math.round((listenedAlbums / totalAlbums) * 100) : 0;
@@ -415,12 +424,15 @@ function Progression() {
       id: artist.id,
       name: artist.name,
       imageUrl,
+      songsListened: artist.songsListened || {},
+      playCount: artist.playCount || 0,
       totalAlbums,
       totalSongs,
-      listenedAlbums,
-      listenedSongs,
-      albumPercentage: Math.min(albumPercentage, 100),
-      songPercentage: Math.min(songPercentage, 100)
+      listenedAlbums: hasSyncedDiscography ? listenedAlbums : 0,
+      listenedSongs: hasSyncedDiscography ? listenedSongs : 0,
+      albumPercentage: hasSyncedDiscography ? Math.min(albumPercentage, 100) : 0,
+      songPercentage: hasSyncedDiscography ? Math.min(songPercentage, 100) : 0,
+      hasSyncedDiscography
     };
   }).sort((firstArtist, secondArtist) => {
     const firstIsCurrent = firstArtist.id === selectedArtistId || firstArtist.name === selectedArtistName;
@@ -435,6 +447,10 @@ function Progression() {
     return firstArtist.name.localeCompare(secondArtist.name);
   });
 
+  const visibleArtistProgressTiles = showSyncedArtistsOnly
+    ? artistProgressTiles.filter((artist) => artist.hasSyncedDiscography)
+    : artistProgressTiles;
+
   const selectedStoredDiscography = getArtistCacheEntry(artistDiscographyCache, selectedArtistId, selectedArtistName);
   const selectedCachedDiscography = artistDiscography || selectedStoredDiscography;
 
@@ -443,6 +459,7 @@ function Progression() {
   });
 
   const selectedArtistImageUrl = getArtistImageUrlFromCache(selectedCachedDiscography) ||
+    selectedFirstBilledArtist?.imageUrl ||
     artistImageLookup[selectedArtistId] ||
     artistImageLookup[selectedArtistName] ||
     selectedArtistTile?.imageUrl ||
@@ -478,22 +495,52 @@ function Progression() {
     setManualSelectedArtist({
       id: artist.id,
       name: artist.name,
+      imageUrl: artist.imageUrl || "",
       songsListened: artist.songsListened || {},
       playCount: artist.playCount || artist.listenedSongs || 0
+    });
+  }
+
+  function handleShowSyncedArtistsOnlyToggle() {
+    setShowSyncedArtistsOnly((currentValue) => {
+      const nextValue = !currentValue;
+
+      if (nextValue) {
+        const currentlySelectedArtist = artistProgressTiles.find((artist) => {
+          return artist.id === selectedArtistId || artist.name === selectedArtistName;
+        });
+
+        if (currentlySelectedArtist && !currentlySelectedArtist.hasSyncedDiscography) {
+          const firstSyncedArtist = artistProgressTiles.find((artist) => artist.hasSyncedDiscography);
+
+          if (firstSyncedArtist) {
+            setManualSelectedArtist({
+              id: firstSyncedArtist.id,
+              name: firstSyncedArtist.name,
+              imageUrl: firstSyncedArtist.imageUrl || "",
+              songsListened: firstSyncedArtist.songsListened || {},
+              playCount: firstSyncedArtist.playCount || firstSyncedArtist.listenedSongs || 0
+            });
+          } else {
+            setManualSelectedArtist(null);
+          }
+        }
+      }
+
+      return nextValue;
     });
   }
 
   function handleTrackPlayedArtist() {
     setManualSelectedArtist(null);
   }
-  const selectedArtistAlreadyUsedToday = fullDiscographyUsage.artistKeys.includes(selectedArtistCacheKey);
   const fullDiscographyLoadsRemaining = Math.max(
     FULL_DISCOGRAPHY_DAILY_LIMIT - fullDiscographyUsage.artistKeys.length,
     0
   );
-  const canLoadSelectedArtistDiscography = selectedArtistAlreadyUsedToday || fullDiscographyLoadsRemaining > 0;
   const hasSelectedSpotifyDiscography = hasFullDiscographyData(selectedCachedDiscography);
-  const loadFullDiscographyLabel = `Load Full Discography (${fullDiscographyLoadsRemaining})`;
+  const canSyncSelectedArtistDiscography = fullDiscographyLoadsRemaining > 0;
+  const loadFullDiscographyLabel = `Sync Discography (${fullDiscographyLoadsRemaining})`;
 
   useEffect(() => {
     if (!selectedArtist?.id || selectedArtist.id === "No artist tracked yet") {
@@ -514,16 +561,20 @@ function Progression() {
     setArtistDiscography(null);
   }, [selectedArtistCacheKey, artistDiscographyCache]);
 
-  async function handleLoadFullDiscography() {
+  useEffect(() => {
+    setIsConfirmingDiscographySync(false);
+  }, [selectedArtistCacheKey]);
+
+  async function handleLoadFullDiscography({ forceRefresh = false } = {}) {
     if (!selectedArtist?.id || selectedArtist.id === "No artist tracked yet") return;
 
     const latestUsage = getStoredFullDiscographyUsage();
-    const alreadyUsedToday = latestUsage.artistKeys.includes(selectedArtistCacheKey);
     const loadsRemaining = Math.max(FULL_DISCOGRAPHY_DAILY_LIMIT - latestUsage.artistKeys.length, 0);
 
-    if (!alreadyUsedToday && loadsRemaining <= 0) {
+    if (loadsRemaining <= 0) {
       setArtistDiscographyError("You have used all 3 full discography loads for today.");
       setFullDiscographyUsage(latestUsage);
+      setIsConfirmingDiscographySync(false);
       return;
     }
 
@@ -543,7 +594,7 @@ function Progression() {
 
     try {
       const response = await fetch(
-        `http://127.0.0.1:5050/api/artists/${encodeURIComponent(selectedArtist.id)}/discography?includeTracks=false`
+        `http://127.0.0.1:5050/api/artists/${encodeURIComponent(selectedArtist.id)}/discography?includeTracks=false&forceRefresh=${forceRefresh ? "true" : "false"}`
       );
       const data = await response.json();
 
@@ -553,14 +604,15 @@ function Progression() {
         throw new Error(data.details || data.error || "Failed to load artist discography");
       }
 
-      if (!alreadyUsedToday) {
-        const nextUsage = {
-          date: getTodayUsageKey(),
-          artistKeys: [...latestUsage.artistKeys, selectedArtistCacheKey]
-        };
-        saveFullDiscographyUsage(nextUsage);
-        setFullDiscographyUsage(nextUsage);
-      }
+      const nextUsage = {
+        date: getTodayUsageKey(),
+        artistKeys: [
+          ...latestUsage.artistKeys,
+          `${selectedArtistCacheKey}:sync:${Date.now()}`
+        ]
+      };
+      saveFullDiscographyUsage(nextUsage);
+      setFullDiscographyUsage(nextUsage);
 
       setArtistDiscography(data);
       setArtistDiscographyCache((previousCache) => {
@@ -580,6 +632,7 @@ function Progression() {
           ...(data.artistName ? { [data.artistName]: mergedData } : {})
         };
       });
+      setIsConfirmingDiscographySync(false);
     } catch (err) {
       setArtistDiscographyError(err.message);
     } finally {
@@ -588,7 +641,36 @@ function Progression() {
     }
   }
 
-  const spotifyReleases = artistDiscography?.releases || [];
+  function handleSyncDiscographyRequest() {
+    const latestUsage = getStoredFullDiscographyUsage();
+    const loadsRemaining = Math.max(FULL_DISCOGRAPHY_DAILY_LIMIT - latestUsage.artistKeys.length, 0);
+
+    if (isConfirmingDiscographySync) {
+      setIsConfirmingDiscographySync(false);
+      return;
+    }
+
+    if (loadsRemaining <= 0) {
+      setArtistDiscographyError("You have used all 3 full discography loads for today.");
+      setFullDiscographyUsage(latestUsage);
+      setIsConfirmingDiscographySync(false);
+      return;
+    }
+
+    setArtistDiscographyError("");
+    setFullDiscographyUsage(latestUsage);
+    setIsConfirmingDiscographySync(true);
+  }
+
+  function handleConfirmDiscographySync() {
+    handleLoadFullDiscography({ forceRefresh: true });
+  }
+
+  function handleCancelDiscographySync() {
+    setIsConfirmingDiscographySync(false);
+  }
+
+  const spotifyReleases = selectedCachedDiscography?.releases || [];
   const hasSpotifyDiscography = spotifyReleases.length > 0;
 
   const realReleases = (hasSpotifyDiscography ? spotifyReleases : selectedArtistAlbums).map((album) => {
@@ -620,12 +702,13 @@ function Progression() {
     };
   });
 
-  function handleViewDiscography(artist) {
-    console.log("Viewing tracked discography for:", artist.name);
-  }
 
   function handleReleaseSelect(release) {
-    console.log("Selected tracked release:", release.name);
+    const albumId = release.id || release.albumId;
+
+    if (!albumId) return;
+
+    navigate(`/albums/${encodeURIComponent(albumId)}`);
   }
 
   return (
@@ -682,7 +765,8 @@ function Progression() {
         {hasSelectedSpotifyDiscography ? (
           <ArtistProgressCard
             artist={selectedArtist}
-            onViewDiscography={handleViewDiscography}
+            onViewDiscography={canSyncSelectedArtistDiscography ? handleSyncDiscographyRequest : undefined}
+            viewDiscographyLabel={loadFullDiscographyLabel}
           />
         ) : (
           <div className="progression-discography-loader-panel">
@@ -708,15 +792,42 @@ function Progression() {
             <button
               className="secondary-button progression-discography-loader-panel__button"
               type="button"
-              onClick={handleLoadFullDiscography}
+              onClick={handleSyncDiscographyRequest}
               disabled={
                 isLoadingArtistDiscography ||
                 !selectedArtist?.id ||
                 selectedArtist.id === "No artist tracked yet" ||
-                !canLoadSelectedArtistDiscography
+                !canSyncSelectedArtistDiscography
               }
             >
-              {isLoadingArtistDiscography ? "Loading discography..." : loadFullDiscographyLabel}
+              {isLoadingArtistDiscography ? "Syncing discography..." : loadFullDiscographyLabel}
+            </button>
+          </div>
+        )}
+
+
+        {isConfirmingDiscographySync && (
+          <div className="discography-sync-confirmation" aria-label="Confirm discography sync">
+            <span>Confirm sync? This uses 1 discography load.</span>
+            <button
+              className="discography-sync-confirmation__button discography-sync-confirmation__button--confirm"
+              type="button"
+              onClick={handleConfirmDiscographySync}
+              disabled={isLoadingArtistDiscography}
+              aria-label="Confirm discography sync"
+              title="Confirm sync"
+            >
+              ✓
+            </button>
+            <button
+              className="discography-sync-confirmation__button discography-sync-confirmation__button--cancel"
+              type="button"
+              onClick={handleCancelDiscographySync}
+              disabled={isLoadingArtistDiscography}
+              aria-label="Cancel discography sync"
+              title="Cancel sync"
+            >
+              ✕
             </button>
           </div>
         )}
@@ -728,38 +839,63 @@ function Progression() {
 
       <section className="progression-section">
         <div className="progression-section-header">
-          <div>
-            <p className="eyebrow-text">Artist library</p>
-            <h2>Tracked Artists</h2>
+          <div className="artist-library-heading">
+            <div>
+              <p className="eyebrow-text">Artist library</p>
+              <h2>Tracked Artists</h2>
+            </div>
+
+            <button
+              className={`secondary-button artist-library-toggle${showSyncedArtistsOnly ? " artist-library-toggle--active" : ""}`}
+              type="button"
+              onClick={handleShowSyncedArtistsOnlyToggle}
+              aria-pressed={showSyncedArtistsOnly}
+            >
+              Show synced only
+            </button>
           </div>
         </div>
 
         <div className="artist-scroll-pane" aria-label="Tracked artist progress list">
-          {artistProgressTiles.length > 0 ? (
-            artistProgressTiles.map((artist) => (
+          {visibleArtistProgressTiles.length > 0 ? (
+            visibleArtistProgressTiles.map((artist) => (
               <button
-                className={`artist-progress-tile${artist.imageUrl ? " artist-progress-tile--has-image" : ""}${artist.id === selectedArtistId || artist.name === selectedArtistName ? " artist-progress-tile--selected" : ""}`}
+                className={`artist-progress-tile${artist.imageUrl ? " artist-progress-tile--has-image" : ""}${artist.id === selectedArtistId || artist.name === selectedArtistName ? " artist-progress-tile--selected" : ""}${!artist.hasSyncedDiscography ? " artist-progress-tile--unsynced" : ""}`}
                 key={artist.id}
                 type="button"
                 onClick={() => handleTrackedArtistSelect(artist)}
                 style={artist.imageUrl ? { backgroundImage: `url(${artist.imageUrl})` } : undefined}
-                aria-label={`${artist.name}: ${artist.albumPercentage}% albums listened, ${artist.songPercentage}% songs listened`}
+                aria-label={artist.hasSyncedDiscography
+                  ? `${artist.name}: ${artist.albumPercentage}% albums listened, ${artist.songPercentage}% songs listened`
+                  : `${artist.name}: discography not synced`}
               >
                 {!artist.imageUrl && (
                   <div className="artist-progress-tile-placeholder" aria-hidden="true">♪</div>
                 )}
 
+                {!artist.hasSyncedDiscography && (
+                  <div className="artist-progress-tile-sync-banner">Not synced</div>
+                )}
+
                 <div className="artist-progress-tile-overlay">
                   <h3>{artist.name}</h3>
-                  <p>{artist.albumPercentage}% albums listened</p>
-                  <p>{artist.songPercentage}% songs listened</p>
-                  <span>{artist.listenedAlbums} / {artist.totalAlbums} albums</span>
-                  <span>{artist.listenedSongs} / {artist.totalSongs} songs</span>
+                  {artist.hasSyncedDiscography ? (
+                    <>
+                      <p>{artist.albumPercentage}% albums listened</p>
+                      <p>{artist.songPercentage}% songs listened</p>
+                      <span>{artist.listenedAlbums} / {artist.totalAlbums} albums</span>
+                      <span>{artist.listenedSongs} / {artist.totalSongs} songs</span>
+                    </>
+                  ) : (
+                    <p className="artist-progress-tile-unsynced-text">Sync discography to show progress</p>
+                  )}
                 </div>
               </button>
             ))
           ) : (
-            <p className="artist-scroll-empty">No artists have been tracked yet.</p>
+            <p className="artist-scroll-empty">
+              {showSyncedArtistsOnly ? "No synced artists to show." : "No artists have been tracked yet."}
+            </p>
           )}
         </div>
       </section>

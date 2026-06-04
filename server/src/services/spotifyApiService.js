@@ -44,10 +44,11 @@ function shouldCacheSpotifyRequest(endpoint, method) {
 
 async function spotifyRequest(endpoint, options = {}, attempt = 0) {
     const method = options.method || "GET";
+    const { skipCache = false, ...fetchOptions } = options;
     const cacheKey = getCacheKey(endpoint, options);
     const cooldownKey = cacheKey;
 
-    const canUseCache = shouldCacheSpotifyRequest(endpoint, method);
+    const canUseCache = !skipCache && shouldCacheSpotifyRequest(endpoint, method);
 
     if (canUseCache) {
         const cachedResponse = getCachedValue(cacheKey);
@@ -96,11 +97,11 @@ async function spotifyRequest(endpoint, options = {}, attempt = 0) {
     const accessToken = await getValidAccessToken();
 
     const response = await fetch(`${SPOTIFY_API_BASE_URL}${endpoint}`, {
-        ...options,
+        ...fetchOptions,
         headers: {
             Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
-            ...options.headers
+            ...fetchOptions.headers
         }
     });
 
@@ -291,7 +292,7 @@ async function getArtistById(artistId) {
 }
 
 
-async function getArtistAlbums(artistId, limit = 50, offset = 0) {
+async function getArtistAlbums(artistId, limit = 50, offset = 0, options = {}) {
     if (!artistId) {
         throw new Error("Artist ID is required");
     }
@@ -299,10 +300,13 @@ async function getArtistAlbums(artistId, limit = 50, offset = 0) {
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 50);
     const safeOffset = Math.max(Number(offset) || 0, 0);
 
-    return spotifyRequest(`/artists/${encodeURIComponent(artistId)}/albums?include_groups=album,single&limit=${safeLimit}&offset=${safeOffset}`);
+    return spotifyRequest(
+        `/artists/${encodeURIComponent(artistId)}/albums?include_groups=album,single&limit=${safeLimit}&offset=${safeOffset}`,
+        options
+    );
 }
 
-async function getAllArtistAlbums(artistId, maxAlbums = 200) {
+async function getAllArtistAlbums(artistId, maxAlbums = 200, options = {}) {
     const safeMaxAlbums = Math.min(Math.max(Number(maxAlbums) || 200, 1), 1000);
     const limit = 50;
     let offset = 0;
@@ -310,7 +314,7 @@ async function getAllArtistAlbums(artistId, maxAlbums = 200) {
     let total = null;
 
     while (albums.length < safeMaxAlbums) {
-        const response = await getArtistAlbums(artistId, limit, offset);
+        const response = await getArtistAlbums(artistId, limit, offset, options);
         const items = response?.items || [];
 
         albums = albums.concat(items);

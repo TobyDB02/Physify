@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import AlbumHeatmap from "../components/Stats/AlbumHeatmap";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import { useQueue } from "../context/QueueContext.jsx";
 import { useProgression } from "../context/ProgressionContext.jsx";
@@ -26,6 +25,12 @@ function Album() {
   const [devices, setDevices] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(() => {
+    return window.localStorage.getItem("physify-album-heatmap-view") === "true";
+  });
+  useEffect(() => {
+    window.localStorage.setItem("physify-album-heatmap-view", String(showHeatmap));
+  }, [showHeatmap]);
 
   useEffect(() => {
     async function loadAlbum() {
@@ -324,6 +329,54 @@ function Album() {
     return songProgress[songId]?.playCount || song.playCount || 0;
   }
 
+  function hasSongBeenPlayed(song) {
+    return getSongPlayCount(song) > 0;
+  }
+
+  function getSongDurationSeconds(song) {
+    if (song.durationSeconds) return song.durationSeconds;
+    if (song.durationMs) return Math.floor(song.durationMs / 1000);
+    if (song.duration_ms) return Math.floor(song.duration_ms / 1000);
+    if (song.duration) return song.duration;
+
+    return 0;
+  }
+
+  function formatSongDuration(song) {
+    const durationSeconds = getSongDurationSeconds(song);
+
+    if (!durationSeconds) return "--m --s";
+
+    const minutes = Math.floor(durationSeconds / 60);
+    const seconds = durationSeconds % 60;
+
+    return `${minutes}m ${seconds}s`;
+  }
+
+  function getHeatmapLevel(song) {
+    const playCount = getSongPlayCount(song);
+
+    if (playCount >= 20) return 5;
+    if (playCount >= 10) return 4;
+    if (playCount >= 5) return 3;
+    if (playCount >= 2) return 2;
+    if (playCount >= 1) return 1;
+
+    return 0;
+  }
+
+  function getTrackRowClassName(song) {
+    const classNames = ["track-row", "track-row-button"];
+    if (!hasSongBeenPlayed(song)) {
+      classNames.push("track-row-unplayed");
+    }
+    if (showHeatmap) {
+      classNames.push("track-row-heatmap", `track-row-heatmap-level-${getHeatmapLevel(song)}`);
+    }
+
+    return classNames.join(" ");
+  }
+
   if (albumLoading) {
     return (
       <main className="page album-page">
@@ -435,9 +488,26 @@ function Album() {
               Shuffle
             </button>
 
-            <button className="secondary-button" type="button">
-              View Heatmap
+            <button
+              className={`secondary-button album-heatmap-toggle${showHeatmap ? " album-heatmap-toggle-active" : ""}`}
+              type="button"
+              onClick={() => setShowHeatmap((currentValue) => !currentValue)}
+            >
+              {showHeatmap ? "Hide Heatmap" : "View Heatmap"}
             </button>
+
+            {showHeatmap && (
+              <div className="album-heatmap-scale" aria-label="Heatmap scale">
+                <span>Least played</span>
+                <div className="album-heatmap-scale-cell track-row-heatmap-level-0" />
+                <div className="album-heatmap-scale-cell track-row-heatmap-level-1" />
+                <div className="album-heatmap-scale-cell track-row-heatmap-level-2" />
+                <div className="album-heatmap-scale-cell track-row-heatmap-level-3" />
+                <div className="album-heatmap-scale-cell track-row-heatmap-level-4" />
+                <div className="album-heatmap-scale-cell track-row-heatmap-level-5" />
+                <span>Most played</span>
+              </div>
+            )}
           </div>
 
           {playbackError && (
@@ -448,14 +518,14 @@ function Album() {
         </div>
       </section>
 
-      <section className="track-list-section">
-        <h2>Track List</h2>
+      <section className={`track-list-section${showHeatmap ? " track-list-section-heatmap" : ""}`}>
+        <h2>{showHeatmap ? "Track Heatmap" : "Track List"}</h2>
 
-        <div className="track-list">
+        <div className={`track-list${showHeatmap ? " track-list-heatmap" : ""}`}>
           {selectedAlbum?.songs?.length ? (
             selectedAlbum.songs.map((song, index) => (
               <button
-                className="track-row track-row-button"
+                className={getTrackRowClassName(song)}
                 type="button"
                 key={song.id || song.title}
                 onClick={() => handlePlayTrack(song)}
@@ -464,26 +534,30 @@ function Album() {
               >
                 <span>{song.trackNumber || index + 1}</span>
                 <strong>{song.title}</strong>
-                <span>{getSongPlayCount(song)} plays</span>
+                <span className="track-duration">{formatSongDuration(song)}</span>
+                <span className={`track-play-state${hasSongBeenPlayed(song) ? " track-played" : " track-unplayed"}`}>
+                  {hasSongBeenPlayed(song) ? "✓" : "✕"}
+                </span>
               </button>
             ))
           ) : albumRetryMessage ? (
             <div className="track-row">
               <span>-</span>
               <strong>Loading Tracks</strong>
-              <span>Please wait</span>
+              <span className="track-duration">--m --s</span>
+              <span className="track-play-state track-unplayed">✕</span>
             </div>
           ) : (
             <div className="track-row">
               <span>-</span>
               <strong>No Tracks Loaded. Please Refresh</strong>
-              <span>0 plays</span>
+              <span className="track-duration">--m --s</span>
+              <span className="track-play-state track-unplayed">✕</span>
             </div>
           )}
         </div>
       </section>
 
-      {!selectedAlbum.isFallbackAlbum && <AlbumHeatmap album={selectedAlbum} />}
     </main>
   );
 }

@@ -256,6 +256,7 @@ router.get("/:artistId/discography", async (req, res) => {
   try {
     const artistInput = req.params.artistId;
     const includeTracks = req.query.includeTracks === "true";
+    const forceRefresh = req.query.forceRefresh === "true";
 
     if (!artistInput) {
       return res.status(400).json({ error: "Artist ID is required" });
@@ -264,7 +265,7 @@ router.get("/:artistId/discography", async (req, res) => {
     const cache = await readArtistDiscographyCache();
     const resolvedArtist = await resolveArtistIdFromInput(artistInput, cache);
     const artistId = resolvedArtist.artistId;
-    console.log(`[artistRoutes] Fetching discography for ${resolvedArtist.artistName || resolvedArtist.originalArtistInput} using Spotify artist ID ${artistId}. includeTracks=${includeTracks}`);
+    console.log(`[artistRoutes] Fetching discography for ${resolvedArtist.artistName || resolvedArtist.originalArtistInput} using Spotify artist ID ${artistId}. includeTracks=${includeTracks}, forceRefresh=${forceRefresh}`);
     const artistInputName = resolvedArtist.artistName || resolvedArtist.originalArtistInput;
     const cacheKey = getCacheKey({ artistId, maxAlbums: "all", includeTracks });
     const cachedDiscography = cache[cacheKey] || cache[artistId] || cache[artistInputName] || cache[resolvedArtist.originalArtistInput];
@@ -273,7 +274,11 @@ router.get("/:artistId/discography", async (req, res) => {
       console.log(`[artistRoutes] Cache entry found for ${artistInputName}, but it is missing fresh metadata/totals. Refreshing from Spotify.`);
     }
 
-    if (isUsableCachedDiscography(cachedDiscography)) {
+    if (forceRefresh && cachedDiscography) {
+      console.log(`[artistRoutes] Sync requested for ${artistInputName}. Rechecking Spotify discography.`);
+    }
+
+    if (!forceRefresh && isUsableCachedDiscography(cachedDiscography)) {
       return res.json({
         ...cachedDiscography,
         cacheStatus: "fresh"
@@ -335,7 +340,7 @@ router.get("/:artistId/discography", async (req, res) => {
       reachedSpotifyOffsetLimit: Boolean(albumsResponse.reachedSpotifyOffsetLimit),
       releases,
       cachedAt: new Date().toISOString(),
-      cacheStatus: "refreshed",
+      cacheStatus: forceRefresh ? "synced" : "refreshed",
       updatedAt: new Date().toISOString()
     };
 

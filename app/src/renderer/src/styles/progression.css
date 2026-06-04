@@ -30,6 +30,25 @@
     color: #aaa;
 }
 
+.artist-library-heading {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.artist-library-toggle {
+    flex-shrink: 0;
+    border: 1px solid #2a2a2a;
+}
+
+.artist-library-toggle--active {
+    border-color: #1db954;
+    color: #1db954;
+    box-shadow: 0 0 0 1px rgba(29, 185, 84, 0.35);
+}
+
 .progression-limit-note {
     color: #ddd;
     font-size: 0.9rem;
@@ -497,9 +516,82 @@
     transition: transform 0.2s ease, background 0.2s ease;
 }
 
+
 .artist-progress-card__button:hover {
     transform: translateY(-2px);
     background: #5ee687;
+}
+
+.artist-progress-card__button:disabled,
+.artist-progress-card__button[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    background: #2a2a2a;
+    color: #777;
+}
+
+.artist-progress-card__button:disabled:hover,
+.artist-progress-card__button[aria-disabled="true"]:hover {
+    transform: none;
+    background: #2a2a2a;
+}
+
+.discography-sync-confirmation {
+    margin-top: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #181818;
+    border: 1px solid #2a2a2a;
+    border-radius: 999px;
+    color: #ddd;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.discography-sync-confirmation__button {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: #242424;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.discography-sync-confirmation__button:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.discography-sync-confirmation__button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.discography-sync-confirmation__button--confirm {
+    border-color: rgba(29, 185, 84, 0.6);
+    color: #1db954;
+}
+
+.discography-sync-confirmation__button--confirm:hover:not(:disabled) {
+    background: rgba(29, 185, 84, 0.14);
+}
+
+.discography-sync-confirmation__button--cancel {
+    border-color: rgba(255, 90, 90, 0.6);
+    color: #ff5a5a;
+}
+
+.discography-sync-confirmation__button--cancel:hover:not(:disabled) {
+    background: rgba(255, 90, 90, 0.14);
 }
 
 .artist-scroll-pane {
@@ -538,6 +630,29 @@
 .artist-progress-tile--selected {
     border-color: #1ed760;
     box-shadow: 0 0 0 2px rgba(30, 215, 96, 0.35), inset 0 -40px 80px rgba(0, 0, 0, 0.35);
+}
+
+.artist-progress-tile--unsynced {
+    border-color: #3a3a3a;
+}
+
+.artist-progress-tile-sync-banner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    min-height: 10%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    background: rgba(36, 36, 36, 0.92);
+    color: #1ed760;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    z-index: 2;
 }
 
 .artist-progress-tile-placeholder {
@@ -593,6 +708,11 @@
     font-weight: 700;
 }
 
+.artist-progress-tile-unsynced-text {
+    color: #d7d7d7;
+    font-weight: 700;
+}
+
 @media (max-width: 700px) {
     .tracked-artist-heading-row {
         flex-wrap: wrap;
@@ -600,6 +720,12 @@
     .progression-section-header {
         flex-direction: column;
     }
+
+    .artist-library-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
     .discography-progression__header {
         flex-direction: column;
     }
@@ -638,6 +764,10 @@
         padding: 12px;
     }
 
+    .artist-progress-tile-sync-banner {
+        font-size: 0.62rem;
+    }
+
     .progression-limit-note {
         white-space: normal;
     }
@@ -654,6 +784,14 @@
     .progression-discography-loader-panel__button {
         width: 100%;
         min-width: 0;
+    }
+
+    .discography-sync-confirmation {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        border-radius: 18px;
+        text-align: center;
     }
 }
 
@@ -721,4 +859,10 @@
     font-size: 1rem;
     font-weight: 800;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.progression-discography-loader-panel__button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
 }
