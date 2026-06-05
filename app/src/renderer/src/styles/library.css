@@ -443,7 +443,7 @@
     grid-template-columns: 1fr !important;
   }
 }
-/* --- Genre Flow Styles --- */
+
 .genre-flow-reset-overlay {
   position: absolute;
   top: 132px;
@@ -937,7 +937,6 @@
     margin-right: 80px;
   }
 
-  /* Removed .genre-cluster.current with margin-right/left for 780px */
 
   .genre-cluster--tier-2.selected,
   .genre-cluster--tier-3.selected,
@@ -966,7 +965,6 @@
   }
 }
 
-/* Updated library-filters block */
 .library-filters {
   padding: 24px;
   display: grid;
@@ -978,7 +976,6 @@
   border-radius: 18px;
 }
 
-/* Updated library-filter-group block */
 .library-filter-group {
   min-width: 0;
   display: flex;
@@ -986,7 +983,6 @@
   gap: 10px;
 }
 
-/* Updated library-filter-group label block and added new rule */
 .library-filter-group label {
   color: #aaa;
   font-size: 0.85rem;
@@ -998,7 +994,6 @@
   min-width: 0;
 }
 
-/* Updated library-filters .secondary-button block */
 .library-filters .secondary-button {
   min-height: 44px;
   padding-right: 18px;
@@ -1006,7 +1001,6 @@
   white-space: nowrap;
 }
 
-/* Updated media queries */
 @media (max-width: 900px) {
   .library-filters {
     grid-template-columns: 1fr 1fr;
@@ -1019,7 +1013,6 @@
     grid-template-columns: 1fr;
   }
 }
-/* --- Genre Toggle Filter Styles --- */
 .library-filter-label {
   margin: 0;
   color: #aaa;
@@ -1128,7 +1121,6 @@
   margin-top: 4px;
 }
 
-/* --- Album Heatmap Styles --- */
 .album-heatmap,
 .album-heatmap-empty {
   padding: 24px;

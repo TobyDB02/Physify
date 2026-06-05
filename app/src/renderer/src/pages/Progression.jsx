@@ -130,7 +130,6 @@ function getArtistCacheEntry(cache = {}, artistId = "", artistName = "") {
     null;
 }
 
-// --- Full Discography Usage Limiting Helpers ---
 const FULL_DISCOGRAPHY_DAILY_LIMIT = 3;
 const FULL_DISCOGRAPHY_USAGE_KEY = "physifyFullDiscographyDailyUsage";
 
@@ -146,7 +145,6 @@ function getStoredFullDiscographyUsage() {
       return storedUsage;
     }
   } catch {
-    // If localStorage is unavailable or corrupted, fall back to a clean daily usage state.
   }
 
   return {
@@ -159,7 +157,6 @@ function saveFullDiscographyUsage(nextUsage) {
   try {
     window.localStorage.setItem(FULL_DISCOGRAPHY_USAGE_KEY, JSON.stringify(nextUsage));
   } catch {
-    // Keep the page usable if localStorage is unavailable.
   }
 }
 
@@ -204,7 +201,6 @@ function Progression() {
           setArtistDiscographyCache(data || {});
         }
       } catch {
-        // Keep already-loaded artist images instead of clearing the UI cache.
       }
     }
 
@@ -363,7 +359,6 @@ function Progression() {
             }
           }
         } catch {
-          // Artist image saving is optional. Keep progression usable if lookup fails.
         }
       }));
 

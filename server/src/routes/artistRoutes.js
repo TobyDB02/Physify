@@ -379,7 +379,6 @@ router.get("/:artistId/discography", async (req, res) => {
         });
       }
     } catch {
-      // Continue to the error response if the local cache cannot be read.
     }
 
     return res.status(statusCode).json({
