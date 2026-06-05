@@ -215,7 +215,7 @@ function Library() {
     if (libraryLoading || isRateLimitError || filteredAlbums.length === 0 || isGenreSyncing) return;
 
     const confirmed = window.confirm(
-      "Syncing genres uses additional Spotify API requests. Continue?"
+      "Syncing may take a while depending on Library size.\n\nPlease keep the application OPEN while syncing.\n\n- This does NOT require spotify to be connected to work.\n\n- Failed syncing will NOT affect your library.\n\nProceed?"
     );
 
     if (!confirmed) return;

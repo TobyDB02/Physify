@@ -540,7 +540,7 @@ function Album() {
           {selectedAlbum.isFallbackAlbum ? (
             <p>Spotify album metadata is unavailable right now, but playback can still be attempted through the album URI.</p>
           ) : selectedAlbum.isSearchPreviewAlbum && !selectedAlbum.songs?.length ? (
-            <p>Showing cached search data now. The track list will appear if Spotify allows the album lookup.</p>
+            <p>Loading...</p>
           ) : (
             <p>{displayedAlbumGenre} · {albumStats.completionPercentage}% listened</p>
           )}

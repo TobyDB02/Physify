@@ -175,7 +175,12 @@ function Home({ isSpotifyOnboardingComplete = false }) {
               <p className="home-tagline">
                 Press and pause any song on Spotify to begin.
                 <br />
-                Do this any time Spotify seems to disconnect after pressing "Open Spotify".
+                <br />
+                If Spotify disconnects:
+                <br />
+                - Press "Open Spotify"
+                <br />
+                - Press and pause any song on Spotify
               </p>
 
               <div className="home-actions">
@@ -186,10 +191,10 @@ function Home({ isSpotifyOnboardingComplete = false }) {
                 <button
                   className="secondary-button"
                   type="button"
-                  onClick={handleConnectSpotify}
+                  onClick={spotifyConnected ? handleDisconnectSpotify : handleConnectSpotify}
                   disabled={connectionLoading}
                 >
-                  {connectionLoading ? "Checking Spotify..." : "Connect to Spotify"}
+                  {connectionLoading ? "Checking Spotify..." : spotifyConnected ? "Disconnect?" : "Connect to Spotify"}
                 </button>
               </div>
 

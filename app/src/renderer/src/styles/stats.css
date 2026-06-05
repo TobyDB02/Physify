@@ -4,6 +4,83 @@
     gap: 28px;
 }
 
+.stats-page .feature-grid {
+    align-items: stretch;
+}
+
+.stats-highlight-card {
+    min-height: 260px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    text-align: center;
+}
+
+.stats-highlight-card h3 {
+    margin: 0;
+    color: #ffffff;
+}
+
+.stats-minutes-card {
+    justify-content: center;
+}
+
+.stats-minutes-circle {
+    width: 132px;
+    height: 132px;
+    display: grid;
+    place-items: center;
+    background: #2b2b2b;
+    border: 3px solid #1db954;
+    border-radius: 50%;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+}
+
+.stats-minutes-circle strong {
+    color: #ffffff;
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1;
+}
+
+.stats-highlight-label {
+    color: #d8d8d8;
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.stats-highlight-image {
+    width: 142px;
+    height: 142px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #202020;
+    border: 1px solid #303030;
+    border-radius: 18px;
+    color: #1db954;
+    font-size: 1.8rem;
+    font-weight: 900;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+}
+
+.stats-highlight-image img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.stats-highlight-badge {
+    max-width: 100%;
+    justify-content: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .stats-section {
     padding: 24px;
     background: #121212;
@@ -37,4 +114,20 @@
 
 .stats-row strong {
     color: #fff;
+}
+
+@media (max-width: 780px) {
+    .stats-highlight-card {
+        min-height: 230px;
+    }
+
+    .stats-minutes-circle {
+        width: 112px;
+        height: 112px;
+    }
+
+    .stats-highlight-image {
+        width: 124px;
+        height: 124px;
+    }
 }

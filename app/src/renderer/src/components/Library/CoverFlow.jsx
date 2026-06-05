@@ -18,6 +18,16 @@ function clampIndex(value, min, max) {
 
 function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
   const flowRef = useRef(null);
+  const dragStateRef = useRef({
+    isDragging: false,
+    hasDragged: false,
+    startX: 0,
+    startScrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+    momentumFrame: null
+  });
   const navigate = useNavigate();
 
   const [windowStartIndex, setWindowStartIndex] = useState(0);
@@ -91,7 +101,149 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
     });
   }
 
+  function stopMomentum() {
+    const dragState = dragStateRef.current;
+
+    if (dragState.momentumFrame) {
+      window.cancelAnimationFrame(dragState.momentumFrame);
+      dragState.momentumFrame = null;
+    }
+
+    flowRef.current?.classList.remove("dragging");
+  }
+
+  function startMomentum(initialVelocity) {
+    const flowElement = flowRef.current;
+
+    if (!flowElement || Math.abs(initialVelocity) < 0.08) {
+      flowElement?.classList.remove("dragging");
+      return;
+    }
+
+    const dragState = dragStateRef.current;
+    let velocity = initialVelocity * 24;
+    let lastFrameTime = performance.now();
+    let settledFrameCount = 0;
+
+    flowElement.classList.add("dragging");
+
+    function step(currentFrameTime) {
+      const currentFlowElement = flowRef.current;
+
+      if (!currentFlowElement) {
+        dragState.momentumFrame = null;
+        return;
+      }
+
+      const frameDelta = Math.min(Math.max(currentFrameTime - lastFrameTime, 12), 32) / 16.67;
+      lastFrameTime = currentFrameTime;
+
+      currentFlowElement.scrollLeft -= velocity * frameDelta;
+      velocity *= Math.pow(0.965, frameDelta);
+
+      if (Math.abs(velocity) < 0.08) {
+        settledFrameCount += 1;
+      } else {
+        settledFrameCount = 0;
+      }
+
+      if (settledFrameCount >= 8) {
+        currentFlowElement.classList.remove("dragging");
+        dragState.momentumFrame = null;
+        return;
+      }
+
+      dragState.momentumFrame = window.requestAnimationFrame(step);
+    }
+
+    dragState.momentumFrame = window.requestAnimationFrame(step);
+  }
+
+  function handlePointerDown(event) {
+    if (event.button !== undefined && event.button !== 0) {
+      return;
+    }
+
+    const flowElement = flowRef.current;
+
+    if (!flowElement) {
+      return;
+    }
+
+    stopMomentum();
+
+    dragStateRef.current = {
+      isDragging: true,
+      hasDragged: false,
+      startX: event.clientX,
+      startScrollLeft: flowElement.scrollLeft,
+      lastX: event.clientX,
+      lastTime: performance.now(),
+      velocity: 0,
+      momentumFrame: null
+    };
+
+    flowElement.setPointerCapture?.(event.pointerId);
+    flowElement.classList.add("dragging");
+  }
+
+  function handlePointerMove(event) {
+    const dragState = dragStateRef.current;
+    const flowElement = flowRef.current;
+
+    if (!dragState.isDragging || !flowElement) {
+      return;
+    }
+
+    const deltaX = event.clientX - dragState.startX;
+    const nextScrollLeft = dragState.startScrollLeft - deltaX;
+    const currentTime = performance.now();
+    const elapsedTime = Math.max(currentTime - dragState.lastTime, 1);
+    const movedSinceLastFrame = event.clientX - dragState.lastX;
+
+    if (Math.abs(deltaX) > 4) {
+      dragState.hasDragged = true;
+    }
+
+    dragState.velocity = movedSinceLastFrame / elapsedTime;
+    dragState.lastX = event.clientX;
+    dragState.lastTime = currentTime;
+
+    flowElement.scrollLeft = nextScrollLeft;
+  }
+
+  function handlePointerUp(event) {
+    const dragState = dragStateRef.current;
+    const flowElement = flowRef.current;
+
+    if (!dragState.isDragging) {
+      return;
+    }
+
+    dragState.isDragging = false;
+    flowElement?.releasePointerCapture?.(event.pointerId);
+
+    if (dragState.hasDragged) {
+      startMomentum(dragState.velocity);
+      return;
+    }
+
+    flowElement?.classList.remove("dragging");
+  }
+
+  function handlePointerLeave(event) {
+    if (!dragStateRef.current.isDragging) {
+      return;
+    }
+
+    handlePointerUp(event);
+  }
+
   function handleAlbumSelect(album) {
+    if (dragStateRef.current.hasDragged) {
+      dragStateRef.current.hasDragged = false;
+      return;
+    }
     if (onAlbumSelect) {
       onAlbumSelect(album);
     }
@@ -118,6 +270,11 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
       className="cover-flow"
       aria-label="Album cover flow"
       onScroll={handleScroll}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onPointerLeave={handlePointerLeave}
       ref={flowRef}
     >
       {visibleWindow.beforeWidth > 0 && (

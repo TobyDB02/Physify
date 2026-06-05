@@ -293,6 +293,19 @@
   border-radius: 18px;
   scroll-snap-type: x proximity;
   contain: layout paint;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+
+.cover-flow.dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.cover-flow.dragging .cover-flow-item {
+  pointer-events: none;
 }
 
 .cover-flow-spacer {
