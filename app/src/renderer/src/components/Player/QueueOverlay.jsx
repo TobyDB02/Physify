@@ -3,7 +3,11 @@ import { usePlayer } from "../../context/PlayerContext.jsx";
 import { useQueue } from "../../context/QueueContext.jsx";
 import "../../styles/layout.css";
 
-function getTrackDurationMs(track = {}) {
+function getTrackDurationMs(track) {
+  if (!track) {
+    return 0;
+  }
+
   return Number(
     track.durationMs ||
     track.duration_ms ||
@@ -13,7 +17,11 @@ function getTrackDurationMs(track = {}) {
   );
 }
 
-function getTrackProgressMs(track = {}) {
+function getTrackProgressMs(track) {
+  if (!track) {
+    return 0;
+  }
+
   return Number(
     track.progressMs ||
     track.progress_ms ||
