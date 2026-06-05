@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import { useQueue } from "../context/QueueContext.jsx";
 import { useProgression } from "../context/ProgressionContext.jsx";
+import { useLibrary } from "../context/LibraryContext.jsx";
 
 import "../styles/albums.css";
 
@@ -19,6 +20,55 @@ function isEditableShortcutTarget(target) {
     target.isContentEditable;
 }
 
+function isUsableGenre(value = "") {
+  const genre = String(value).trim();
+
+  return genre.length > 0 && genre.toLowerCase() !== "unknown";
+}
+
+function getStoredAlbumGenres(album = {}) {
+  const genres = [];
+
+  if (Array.isArray(album.genres)) {
+    album.genres.forEach((genre) => {
+      if (isUsableGenre(genre)) {
+        genres.push(String(genre).trim());
+      }
+    });
+  }
+
+  if (isUsableGenre(album.genre)) {
+    genres.unshift(String(album.genre).trim());
+  }
+
+  return Array.from(new Set(genres));
+}
+
+function findLocalAlbumById(albums = [], albumId = "") {
+  return albums.find((album) => {
+    return album.id === albumId ||
+      album.albumId === albumId ||
+      album.uri === `spotify:album:${albumId}` ||
+      album.contextUri === `spotify:album:${albumId}`;
+  }) || null;
+}
+
+function getPreferredAlbumGenre(localAlbum = null, selectedAlbum = null) {
+  const localGenres = getStoredAlbumGenres(localAlbum || {});
+
+  if (localGenres.length > 0) {
+    return localGenres[0];
+  }
+
+  const selectedAlbumGenres = getStoredAlbumGenres(selectedAlbum || {});
+
+  if (selectedAlbumGenres.length > 0) {
+    return selectedAlbumGenres[0];
+  }
+
+  return "Unknown";
+}
+
 function Album() {
   const { albumId } = useParams();
   const navigate = useNavigate();
@@ -27,6 +77,7 @@ function Album() {
   const { playTrack, setIsPlaying } = usePlayer();
   const { startQueue } = useQueue();
   const { songProgress } = useProgression();
+  const { albums: libraryAlbums = [] } = useLibrary();
   const [selectedAlbum, setSelectedAlbum] = useState(() => {
     if (!albumFromNavigation) return null;
 
@@ -45,6 +96,14 @@ function Album() {
   useEffect(() => {
     window.localStorage.setItem("physify-album-heatmap-view", String(showHeatmap));
   }, [showHeatmap]);
+
+  const localLibraryAlbum = useMemo(() => {
+    return findLocalAlbumById(libraryAlbums, albumId);
+  }, [albumId, libraryAlbums]);
+
+  const displayedAlbumGenre = useMemo(() => {
+    return getPreferredAlbumGenre(localLibraryAlbum, selectedAlbum);
+  }, [localLibraryAlbum, selectedAlbum]);
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -483,7 +542,7 @@ function Album() {
           ) : selectedAlbum.isSearchPreviewAlbum && !selectedAlbum.songs?.length ? (
             <p>Showing cached search data now. The track list will appear if Spotify allows the album lookup.</p>
           ) : (
-            <p>{selectedAlbum.genre} · {albumStats.completionPercentage}% listened</p>
+            <p>{displayedAlbumGenre} · {albumStats.completionPercentage}% listened</p>
           )}
 
           {albumRetryMessage && !albumLoading && (

@@ -63,10 +63,110 @@ function mapSpotifyTrack(track) {
   };
 }
 
+function normaliseGenreValue(value = "") {
+  return String(value).trim();
+}
 
+function isUsableGenre(value = "") {
+  const genre = normaliseGenreValue(value);
+
+  return genre.length > 0 && genre.toLowerCase() !== "unknown";
+}
+
+function getStoredAlbumGenres(album = {}) {
+  const genres = [];
+
+  if (Array.isArray(album.genres)) {
+    album.genres.forEach((genre) => {
+      if (isUsableGenre(genre)) {
+        genres.push(normaliseGenreValue(genre));
+      }
+    });
+  }
+
+  if (isUsableGenre(album.genre)) {
+    genres.unshift(normaliseGenreValue(album.genre));
+  }
+
+  return Array.from(new Set(genres));
+}
+
+function hasStoredAlbumGenre(album = {}) {
+  return getStoredAlbumGenres(album).length > 0;
+}
+
+function findLocalAlbumById(library = {}, albumId = "") {
+  const savedAlbums = library.albums || {};
+  const albumList = Array.isArray(savedAlbums)
+    ? savedAlbums
+    : Object.values(savedAlbums);
+
+  return albumList.find((album) => {
+    return album.id === albumId ||
+      album.albumId === albumId ||
+      album.uri === `spotify:album:${albumId}` ||
+      album.contextUri === `spotify:album:${albumId}`;
+  }) || null;
+}
+
+async function getFallbackArtistGenres(album = {}) {
+  const artistName = album.firstBilledArtistName || album.artistName;
+
+  if (!artistName) {
+    return [];
+  }
+
+  try {
+    const genres = await getLastFmArtistTags(artistName);
+
+    return Array.isArray(genres) ? genres.filter(isUsableGenre) : [];
+  } catch (err) {
+    console.log(`[albumRoutes] Album page Last.fm fallback skipped for ${artistName}: ${err.message}`);
+    return [];
+  }
+}
+
+async function resolveAlbumGenresForAlbumPage(mappedAlbum = {}, localAlbum = null) {
+  const localGenres = getStoredAlbumGenres(localAlbum || {});
+
+  if (localGenres.length > 0) {
+    return {
+      genres: localGenres,
+      genre: localGenres[0],
+      genreSource: "local-library"
+    };
+  }
+
+  const mappedGenres = getStoredAlbumGenres(mappedAlbum);
+
+  if (mappedGenres.length > 0) {
+    return {
+      genres: mappedGenres,
+      genre: mappedGenres[0],
+      genreSource: "spotify-album"
+    };
+  }
+
+  const fallbackGenres = await getFallbackArtistGenres(mappedAlbum);
+
+  if (fallbackGenres.length > 0) {
+    return {
+      genres: fallbackGenres,
+      genre: fallbackGenres[0],
+      genreSource: "lastfm-fallback"
+    };
+  }
+
+  return {
+    genres: [],
+    genre: "Unknown",
+    genreSource: "unknown"
+  };
+}
 
 async function getArtistGenreMapForAlbums(albums = []) {
-  const artists = albums.reduce((artistMap, album) => {
+  const albumsMissingGenres = albums.filter((album) => !hasStoredAlbumGenre(album));
+  const artists = albumsMissingGenres.reduce((artistMap, album) => {
     const artistId = album.firstBilledArtistId || album.artistId || null;
     const artistName = album.firstBilledArtistName || album.artistName || null;
     const artistKey = artistId || artistName;
@@ -83,7 +183,7 @@ async function getArtistGenreMapForAlbums(albums = []) {
   const artistGenreMap = {};
   const artistsToSync = Array.from(artists.values());
 
-  console.log(`[albumRoutes] Starting genre sync for ${artistsToSync.length} artist(s).`);
+  console.log(`[albumRoutes] Starting genre sync for ${artistsToSync.length} artist(s). ${albums.length - albumsMissingGenres.length} album(s) already have stored genres.`);
 
   for (let index = 0; index < artistsToSync.length; index += 1) {
     const artist = artistsToSync[index];
@@ -120,6 +220,16 @@ async function getArtistGenreMapForAlbums(albums = []) {
 
 function enrichAlbumsWithArtistGenres(albums = [], artistGenreMap = {}) {
   return albums.map((album) => {
+    const storedGenres = getStoredAlbumGenres(album);
+
+    if (storedGenres.length > 0) {
+      return {
+        ...album,
+        genres: storedGenres,
+        genre: storedGenres[0]
+      };
+    }
+
     const artistGenres = artistGenreMap[album.firstBilledArtistId] ||
       artistGenreMap[album.artistId] ||
       artistGenreMap[album.firstBilledArtistName] ||
@@ -261,21 +371,30 @@ router.get("/:albumId", async (req, res) => {
   const { albumId } = req.params;
 
   try {
+    const library = await readLibrary();
+    const localAlbum = findLocalAlbumById(library, albumId);
     const album = await getAlbumById(albumId);
     const mappedAlbum = mapSpotifyAlbum(album);
+    const resolvedGenreData = await resolveAlbumGenresForAlbumPage(mappedAlbum, localAlbum);
+    const resolvedAlbum = {
+      ...mappedAlbum,
+      genres: resolvedGenreData.genres,
+      genre: resolvedGenreData.genre,
+      genreSource: resolvedGenreData.genreSource
+    };
 
     try {
       const tracks = await getAlbumTracks(albumId, 50, 0);
 
       return res.json({
-        ...mappedAlbum,
+        ...resolvedAlbum,
         songs: (tracks.items || []).map((track) => ({
           ...mapSpotifyTrack(track),
-          albumId: mappedAlbum.id,
-          albumName: mappedAlbum.title,
-          coverImage: track.album?.images?.[0]?.url || mappedAlbum.coverImage,
-          firstBilledArtistId: mapSpotifyTrack(track).firstBilledArtistId || mappedAlbum.firstBilledArtistId,
-          firstBilledArtistName: mapSpotifyTrack(track).firstBilledArtistName || mappedAlbum.firstBilledArtistName
+          albumId: resolvedAlbum.id,
+          albumName: resolvedAlbum.title,
+          coverImage: track.album?.images?.[0]?.url || resolvedAlbum.coverImage,
+          firstBilledArtistId: mapSpotifyTrack(track).firstBilledArtistId || resolvedAlbum.firstBilledArtistId,
+          firstBilledArtistName: mapSpotifyTrack(track).firstBilledArtistName || resolvedAlbum.firstBilledArtistName
         })),
         trackListStatus: "loaded"
       });
@@ -284,7 +403,7 @@ router.get("/:albumId", async (req, res) => {
 
       if (isLocalPacingError(trackErr.message)) {
         return res.status(200).json({
-          ...mappedAlbum,
+          ...resolvedAlbum,
           songs: [],
           trackListStatus: "paced-locally",
           trackListMessage: trackErr.message,
@@ -294,7 +413,7 @@ router.get("/:albumId", async (req, res) => {
 
       if (isSpotifyRateLimitError(trackErr.message)) {
         return res.status(200).json({
-          ...mappedAlbum,
+          ...resolvedAlbum,
           songs: [],
           trackListStatus: "rate-limited",
           trackListMessage: trackErr.message,
