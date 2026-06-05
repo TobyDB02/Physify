@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { HashRouter, Routes, Route } from "react-router-dom";
 import AppLayout from "./components/Layout/AppLayout";
 
@@ -11,20 +12,40 @@ import SimplifiedView from "./pages/SimplifiedView";
 import Album from "./pages/Album";
 
 function App() {
+    const [isSpotifyOnboardingComplete, setIsSpotifyOnboardingComplete] = useState(false);
+
+    useEffect(() => {
+        function handleSpotifyOnboardingComplete() {
+            setIsSpotifyOnboardingComplete(true);
+        }
+
+        window.addEventListener("physify:spotify-onboarding-complete", handleSpotifyOnboardingComplete);
+
+        return () => {
+            window.removeEventListener("physify:spotify-onboarding-complete", handleSpotifyOnboardingComplete);
+        };
+    }, []);
+
     return (
         <HashRouter>
-            <AppLayout>
+            {isSpotifyOnboardingComplete ? (
+                <AppLayout>
+                    <Routes>
+                        <Route path="/" element={<Home isSpotifyOnboardingComplete={isSpotifyOnboardingComplete} />} />
+                        <Route path="/search" element={<Search />} />
+                        <Route path="/library" element={<Library />} />
+                        <Route path="/following" element={<Following />} />
+                        <Route path="/stats" element={<Stats />} />
+                        <Route path="/progression" element={<Progression />} />
+                        <Route path="/simplified" element={<SimplifiedView />} />
+                        <Route path="/albums/:albumId" element={<Album />} />
+                    </Routes>
+                </AppLayout>
+            ) : (
                 <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/search" element={<Search />} />
-                    <Route path="/library" element={<Library />} />
-                    <Route path="/following" element={<Following />} />
-                    <Route path="/stats" element={<Stats />} />
-                    <Route path="/progression" element={<Progression />} />
-                    <Route path="/simplified" element={<SimplifiedView />} />
-                    <Route path="/albums/:albumId" element={<Album />} />
+                    <Route path="*" element={<Home isSpotifyOnboardingComplete={isSpotifyOnboardingComplete} />} />
                 </Routes>
-            </AppLayout>
+            )}
         </HashRouter>
     );
 }

@@ -43,7 +43,7 @@ function QueueOverlay() {
     playQueueTrackAtIndex,
     clearQueue
   } = useQueue();
-  const { clearCurrentPlayback } = usePlayer();
+  const { clearCurrentPlayback, isPlaying } = usePlayer();
   const [clearError, setClearError] = useState("");
   const [trackProgressStartedAt, setTrackProgressStartedAt] = useState(Date.now());
   const [baseTrackProgressMs, setBaseTrackProgressMs] = useState(0);
@@ -56,7 +56,7 @@ function QueueOverlay() {
   }, [currentQueueTrack?.uri, currentQueueTrack?.id]);
 
   useEffect(() => {
-    if (!isQueueExpanded || !currentQueueTrack) {
+    if (!isQueueExpanded || !currentQueueTrack || !isPlaying) {
       return undefined;
     }
 
@@ -67,7 +67,22 @@ function QueueOverlay() {
     return () => {
       window.clearInterval(timer);
     };
-  }, [currentQueueTrack, isQueueExpanded]);
+  }, [currentQueueTrack, isPlaying, isQueueExpanded]);
+
+  useEffect(() => {
+    if (!currentQueueTrack) {
+      return;
+    }
+
+    if (isPlaying) {
+      setTrackProgressStartedAt(Date.now());
+      return;
+    }
+
+    setBaseTrackProgressMs((previousProgressMs) => {
+      return previousProgressMs + Math.max(Date.now() - trackProgressStartedAt, 0);
+    });
+  }, [currentQueueTrack, isPlaying, trackProgressStartedAt]);
 
   useEffect(() => {
     if (!isQueueExpanded) {

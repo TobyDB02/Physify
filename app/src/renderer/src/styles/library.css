@@ -444,15 +444,26 @@
   }
 }
 /* --- Genre Flow Styles --- */
-.genre-flow {
-  position: relative;
-  max-height: 820px;
-  min-height: 680px;
-  padding: 32px;
-  overflow: auto;
-  background: radial-gradient(circle at center, #1a1a1a 0%, #121212 62%);
-  border: 1px solid #252525;
-  border-radius: 18px;
+.genre-flow-reset-overlay {
+  position: absolute;
+  top: 132px;
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+  background: rgba(29, 185, 84, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  color: #000;
+  cursor: pointer;
+  font-weight: 900;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.genre-flow-reset-overlay:hover {
+  background: #1ed760;
+  transform: translateX(-50%) translateY(-2px);
 }
 
 .genre-flow-empty {

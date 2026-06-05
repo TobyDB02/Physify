@@ -3,13 +3,14 @@ import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/home.css";
 import "../styles/elements.css";
 
-function Home() {
+function Home({ isSpotifyOnboardingComplete = false }) {
   const { isSpotifyConnected, connectSpotify, disconnectSpotify, activeDevice, isPlaying } = usePlayer();
 
   const [spotifyProfile, setSpotifyProfile] = useState(null);
   const [spotifyDevices, setSpotifyDevices] = useState([]);
   const [connectionLoading, setConnectionLoading] = useState(false);
   const [connectionError, setConnectionError] = useState("");
+  const [hasOpenedSpotifyThisSession, setHasOpenedSpotifyThisSession] = useState(false);
 
   const spotifyConnected = Boolean(spotifyProfile) || isSpotifyConnected;
   const connectedDevice = spotifyDevices.find((device) => device.is_active) || spotifyDevices[0] || activeDevice;
@@ -128,6 +129,9 @@ function Home() {
   function handleOpenSpotify() {
     const spotifyWebPlayerUrl = "https://open.spotify.com/";
 
+    setHasOpenedSpotifyThisSession(true);
+    window.dispatchEvent(new Event("physify:spotify-onboarding-complete"));
+
     if (window.electronAPI?.openExternal) {
       window.electronAPI.openExternal(spotifyWebPlayerUrl);
       return;
@@ -142,79 +146,79 @@ function Home() {
         <div className="home-hero-content">
           <p className="eyebrow-text">Spotify companion dashboard</p>
           <h1>Physify</h1>
-          <p className="home-tagline">
-            Explore Spotify, control playback, track listening progress, earn EXP,
-            unlock milestones and visualise your music habits.
-          </p>
 
-          <div className="home-actions">
-            <button
-              className="primary-button"
-              type="button"
-              onClick={spotifyConnected ? handleDisconnectSpotify : handleConnectSpotify}
-              disabled={connectionLoading}
-            >
-              {spotifyConnected ? "Disconnect Spotify" : "Connect to Spotify"}
-            </button>
+          {!isSpotifyOnboardingComplete ? (
+            <>
+              {!spotifyConnected ? (
+                <div className="home-actions home-actions-centered">
+                  <button
+                    className="primary-button"
+                    type="button"
+                    onClick={handleConnectSpotify}
+                    disabled={connectionLoading}
+                  >
+                    {connectionLoading ? "Checking Spotify..." : "Connect to Spotify"}
+                  </button>
+                </div>
+              ) : (
+                <div className="home-actions home-actions-centered">
+                  <button className="primary-button" type="button" onClick={handleOpenSpotify}>
+                    Open Spotify
+                  </button>
+                </div>
+              )}
 
-            <button className="secondary-button" type="button" onClick={handleOpenSpotify}>
-              Open Spotify
-            </button>
-          </div>
-
-          <div className="home-connection-summary">
-            <p>
-              Status: <strong>{spotifyConnected ? "Connected" : "Not connected"}</strong>
-            </p>
-            {spotifyProfile && (
-              <p>
-                Account: <strong>{spotifyProfile.display_name || spotifyProfile.email || "Spotify user"}</strong>
+              {connectionError && <p className="home-connection-error">{connectionError}</p>}
+            </>
+          ) : (
+            <>
+              <p className="home-tagline">
+                Press and pause any song on Spotify to begin.
+                <br />
+                Do this any time Spotify seems to disconnect after pressing "Open Spotify".
               </p>
-            )}
-            <p>
-              Device: <strong>{connectedDevice?.name || "No active Spotify device"}</strong>
-            </p>
-            {connectedDevice?.type && (
-              <p>
-                Device type: <strong>{connectedDevice.type}</strong>
-              </p>
-            )}
-            <p>
-              Playback: <strong>{isPlaying ? "Playing" : "Paused"}</strong>
-            </p>
-            {connectionLoading && <p>Checking Spotify connection...</p>}
-            {connectionError && <p className="home-connection-error">{connectionError}</p>}
-          </div>
-        </div>
-      </section>
 
-      <section className="home-status" aria-labelledby="status-heading">
-        <h2 id="status-heading">App Skeleton</h2>
+              <div className="home-actions">
+                <button className="primary-button" type="button" onClick={handleOpenSpotify}>
+                  Open Spotify
+                </button>
 
-        <div className="feature-grid">
-          <article className="feature-card">
-            <h3>Playback</h3>
-            <p>
-              {spotifyConnected
-                ? `Physify is connected${connectedDevice?.name ? ` to ${connectedDevice.name}` : ""} and ready to control playback.`
-                : "Connect to Spotify to view current playback and controls."}
-            </p>
-          </article>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={handleConnectSpotify}
+                  disabled={connectionLoading}
+                >
+                  {connectionLoading ? "Checking Spotify..." : "Connect to Spotify"}
+                </button>
+              </div>
 
-          <article className="feature-card">
-            <h3>Library</h3>
-            <p>Placeholder area for albums, playlists, grid view, genre flow and cover flow.</p>
-          </article>
-
-          <article className="feature-card">
-            <h3>Stats</h3>
-            <p>Placeholder area for minutes listened, song plays, album plays and playlist data.</p>
-          </article>
-
-          <article className="feature-card">
-            <h3>Progression</h3>
-            <p>Placeholder area for EXP, levels, milestones and artist discography completion.</p>
-          </article>
+              <div className="home-connection-summary">
+                <p>
+                  Status: <strong>{spotifyConnected ? "Connected" : "Not connected"}</strong>
+                </p>
+                {spotifyProfile && (
+                  <p>
+                    Account: <strong>{spotifyProfile.display_name || spotifyProfile.email || "Spotify user"}</strong>
+                  </p>
+                )}
+                <p>
+                  Device: <strong>{connectedDevice?.name || "No active Spotify device"}</strong>
+                </p>
+                {connectedDevice?.type && (
+                  <p>
+                    Device type: <strong>{connectedDevice.type}</strong>
+                  </p>
+                )}
+                <p>
+                  Playback: <strong>{isPlaying ? "Playing" : "Paused"}</strong>
+                </p>
+                {hasOpenedSpotifyThisSession && <p>Spotify has been opened from Physify this session.</p>}
+                {connectionLoading && <p>Checking Spotify connection...</p>}
+                {connectionError && <p className="home-connection-error">{connectionError}</p>}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </main>

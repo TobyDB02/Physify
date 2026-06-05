@@ -1,13 +1,15 @@
-
-
 .home-page {
   min-height: 100vh;
   padding: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: #121212;
   color: #ffffff;
 }
 
 .home-hero {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,7 +18,12 @@
 }
 
 .home-hero-content {
-  max-width: 750px;
+  width: min(750px, 100%);
+  padding: 2.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
 }
 
 .home-hero-content h1 {
@@ -38,6 +45,37 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 1rem;
+}
+
+.home-actions-centered {
+  margin-top: 2rem;
+}
+
+.home-actions .primary-button,
+.home-actions .secondary-button {
+  min-width: 190px;
+}
+
+.home-connection-summary {
+  max-width: 520px;
+  margin: 2rem auto 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.2);
+  color: #d6d6d6;
+  text-align: left;
+}
+
+.home-connection-summary p {
+  margin: 0.35rem 0;
+}
+
+.home-connection-error {
+  margin: 1rem auto 0;
+  max-width: 520px;
+  color: #ff7b7b;
+  font-weight: 700;
 }
 
 .home-features {
@@ -86,6 +124,11 @@
 @media (max-width: 600px) {
   .home-page {
     padding: 1.25rem;
+  }
+
+  .home-hero-content {
+    padding: 1.5rem;
+    border-radius: 22px;
   }
 
   .home-hero {

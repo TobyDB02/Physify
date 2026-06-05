@@ -39,6 +39,10 @@ function AppLayout({ children }) {
       }
 
       if (event.key === "Tab") {
+        if (location.pathname === "/simplified") {
+          return;
+        }
+
         event.preventDefault();
 
         const currentIndex = SIDEBAR_PAGE_PATHS.indexOf(location.pathname);
