@@ -1,7 +1,28 @@
-import { NavLink } from "react-router-dom";
+import { useEffect } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import "../../styles/layout.css";
 
 function Sidebar() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (location.pathname !== "/simplified") {
+      window.localStorage.setItem("physifyLastStandardPage", location.pathname);
+    }
+  }, [location.pathname]);
+
+  function handleSimplifiedViewClick(event) {
+    if (location.pathname !== "/simplified") {
+      return;
+    }
+
+    event.preventDefault();
+
+    const lastStandardPage = window.localStorage.getItem("physifyLastStandardPage") || "/";
+    navigate(lastStandardPage);
+  }
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -34,8 +55,16 @@ function Sidebar() {
           Progression
         </NavLink>
 
-        <NavLink to="/simplified" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
-          Simplified View
+        <NavLink
+          to="/simplified"
+          className={({ isActive }) => isActive ? "nav-link sidebar-simplified-link active" : "nav-link sidebar-simplified-link"}
+          aria-label="Simplified View"
+          onClick={handleSimplifiedViewClick}
+        >
+          <span className="sidebar-simplified-icon" aria-hidden="true">
+            <span className="sidebar-simplified-icon-dot" />
+          </span>
+          <span className="sr-only">Simplified View</span>
         </NavLink>
       </nav>
     </aside>

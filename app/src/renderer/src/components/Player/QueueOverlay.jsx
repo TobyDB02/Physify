@@ -1,9 +1,27 @@
-
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePlayer } from "../../context/PlayerContext.jsx";
 import { useQueue } from "../../context/QueueContext.jsx";
 import "../../styles/layout.css";
+
+function getTrackDurationMs(track = {}) {
+  return Number(
+    track.durationMs ||
+    track.duration_ms ||
+    track.duration ||
+    track.trackDurationMs ||
+    0
+  );
+}
+
+function getTrackProgressMs(track = {}) {
+  return Number(
+    track.progressMs ||
+    track.progress_ms ||
+    track.currentProgressMs ||
+    track.playbackProgressMs ||
+    0
+  );
+}
 
 function QueueOverlay() {
   const {
@@ -19,6 +37,53 @@ function QueueOverlay() {
   } = useQueue();
   const { clearCurrentPlayback } = usePlayer();
   const [clearError, setClearError] = useState("");
+  const [trackProgressStartedAt, setTrackProgressStartedAt] = useState(Date.now());
+  const [baseTrackProgressMs, setBaseTrackProgressMs] = useState(0);
+  const [currentTimeMs, setCurrentTimeMs] = useState(Date.now());
+
+  useEffect(() => {
+    setTrackProgressStartedAt(Date.now());
+    setBaseTrackProgressMs(getTrackProgressMs(currentQueueTrack));
+    setCurrentTimeMs(Date.now());
+  }, [currentQueueTrack?.uri, currentQueueTrack?.id]);
+
+  useEffect(() => {
+    if (!isQueueExpanded || !currentQueueTrack) {
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setCurrentTimeMs(Date.now());
+    }, 500);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [currentQueueTrack, isQueueExpanded]);
+
+  useEffect(() => {
+    if (!isQueueExpanded) {
+      return undefined;
+    }
+
+    function handlePointerDown(event) {
+      const clickedInsideProtectedArea = event.target.closest(
+        ".player-bar, .sidebar, .topbar, .queue-container, .queue-overlay"
+      );
+
+      if (clickedInsideProtectedArea) {
+        return;
+      }
+
+      toggleQueueExpanded();
+    }
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isQueueExpanded, toggleQueueExpanded]);
 
   async function handleClearQueue() {
     setClearError("");
@@ -40,6 +105,11 @@ function QueueOverlay() {
   }
 
   const hasQueue = queue.length > 0;
+  const currentTrackDurationMs = getTrackDurationMs(currentQueueTrack);
+  const elapsedTrackProgressMs = baseTrackProgressMs + Math.max(currentTimeMs - trackProgressStartedAt, 0);
+  const currentTrackProgressPercentage = currentTrackDurationMs > 0
+    ? Math.min((elapsedTrackProgressMs / currentTrackDurationMs) * 100, 100)
+    : 0;
 
   if (!hasQueue) return null;
 
@@ -55,7 +125,10 @@ function QueueOverlay() {
           </div>
 
           {currentQueueTrack && (
-            <div className="queue-current-track">
+            <div
+              className="queue-current-track"
+              style={{ "--queue-current-track-progress": `${currentTrackProgressPercentage}%` }}
+            >
               <span>Now Playing</span>
               <strong>{currentQueueTrack.title}</strong>
               <small>{currentQueueTrack.artist}</small>

@@ -2,7 +2,21 @@ import { useEffect, useState } from "react";
 import PlayerControls from "./PlayerControls";
 import QueueOverlay from "./QueueOverlay";
 import { usePlayer } from "../../context/PlayerContext.jsx";
+import { useQueue } from "../../context/QueueContext.jsx";
 import "../../styles/layout.css";
+
+function isEditableShortcutTarget(target) {
+  if (!target) {
+    return false;
+  }
+
+  const tagName = target.tagName?.toLowerCase();
+
+  return tagName === "input" ||
+    tagName === "textarea" ||
+    tagName === "select" ||
+    target.isContentEditable;
+}
 
 function PlayerBar() {
   const {
@@ -12,8 +26,10 @@ function PlayerBar() {
     isPlaying,
     playerLoading,
     playerError,
-    refreshSpotifyPlayer
+    refreshSpotifyPlayer,
+    togglePlayback
   } = usePlayer();
+  const { queue = [], currentIndex = -1, playQueueTrackAtIndex } = useQueue();
   const [isMinimised, setIsMinimised] = useState(true);
   const [isCompactLayout, setIsCompactLayout] = useState(false);
 
@@ -40,6 +56,60 @@ function PlayerBar() {
       mediaQuery.removeEventListener("change", handleLayoutChange);
     };
   }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (isEditableShortcutTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      if (event.code === "Space") {
+        event.preventDefault();
+
+        if (togglePlayback) {
+          togglePlayback();
+          return;
+        }
+
+        const playPauseButton = document.querySelector(".player-control-button.play-pause, .player-controls button[aria-label*='Play'], .player-controls button[aria-label*='Pause']");
+
+        if (playPauseButton) {
+          playPauseButton.click();
+        }
+
+        return;
+      }
+
+      if (event.key === "ArrowLeft") {
+        const previousQueueIndex = currentIndex - 1;
+
+        if (previousQueueIndex < 0 || !playQueueTrackAtIndex) {
+          return;
+        }
+
+        event.preventDefault();
+        playQueueTrackAtIndex(previousQueueIndex);
+        return;
+      }
+
+      if (event.key === "ArrowRight") {
+        const nextQueueIndex = currentIndex + 1;
+
+        if (nextQueueIndex >= queue.length || !playQueueTrackAtIndex) {
+          return;
+        }
+
+        event.preventDefault();
+        playQueueTrackAtIndex(nextQueueIndex);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [currentIndex, playQueueTrackAtIndex, queue.length, togglePlayback]);
 
   const trackTitle = currentTrack?.title || "No track playing";
   const trackArtist = currentTrack?.artist || "Connect to Spotify to view current playback";

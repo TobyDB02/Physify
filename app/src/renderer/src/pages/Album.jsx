@@ -3,7 +3,21 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import { useQueue } from "../context/QueueContext.jsx";
 import { useProgression } from "../context/ProgressionContext.jsx";
+
 import "../styles/albums.css";
+
+function isEditableShortcutTarget(target) {
+  if (!target) {
+    return false;
+  }
+
+  const tagName = target.tagName?.toLowerCase();
+
+  return tagName === "input" ||
+    tagName === "textarea" ||
+    tagName === "select" ||
+    target.isContentEditable;
+}
 
 function Album() {
   const { albumId } = useParams();
@@ -31,6 +45,27 @@ function Album() {
   useEffect(() => {
     window.localStorage.setItem("physify-album-heatmap-view", String(showHeatmap));
   }, [showHeatmap]);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (isEditableShortcutTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      if (event.key !== "Backspace") {
+        return;
+      }
+
+      event.preventDefault();
+      navigate(-1);
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [navigate]);
 
   useEffect(() => {
     async function loadAlbum() {
