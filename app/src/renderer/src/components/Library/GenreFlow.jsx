@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useLibrary } from "../../context/LibraryContext.jsx";
+import { useProgression } from "../../context/ProgressionContext";
+import {
+  getAlbumCompletionPercentage,
+  getAlbumId,
+  getAlbumsForDisplay
+} from "../../utils/albumUtils.js";
 import "../../styles/library.css";
 
 const ALBUMS_PER_RING = 5;
@@ -94,11 +101,29 @@ function getAlbumPosition(index, totalAlbums) {
   };
 }
 
-function GenreFlow({ albums = [], onAlbumSelect }) {
+function GenreFlow({
+  albums = [],
+  displayAlbums = albums,
+  areFiltersActive = false,
+  onResetFilters,
+  onAlbumSelect
+}) {
+  const navigate = useNavigate();
   const { genreTree = {} } = useLibrary();
+  const { albumProgress = {} } = useProgression();
   const [selectedPath, setSelectedPath] = useState([]);
   const [visibleAlbumsByGenre, setVisibleAlbumsByGenre] = useState({});
   const [usedAlbumIdsByGenre, setUsedAlbumIdsByGenre] = useState({});
+
+  const visibleAlbums = useMemo(() => {
+    return getAlbumsForDisplay(albums, albumProgress);
+  }, [albums, albumProgress]);
+
+  const visibleDisplayAlbums = useMemo(() => {
+    return getAlbumsForDisplay(displayAlbums, albumProgress);
+  }, [displayAlbums, albumProgress]);
+
+  const shouldShowResetFiltersOverlay = areFiltersActive && visibleDisplayAlbums.length === 0;
 
   const hasGenreTree = Object.keys(genreTree || {}).length > 0;
   const currentPathKey = selectedPath[selectedPath.length - 1] || null;
@@ -110,24 +135,34 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
   const genreNodesWithAlbumCounts = useMemo(() => {
     return genreNodes.map((genre) => ({
       ...genre,
-      albumCount: getAlbumCountForGenre(albums, genre.key, genre.node)
+      albumCount: getAlbumCountForGenre(visibleDisplayAlbums, genre.key, genre.node)
     }));
-  }, [albums, genreNodes]);
+  }, [genreNodes, visibleDisplayAlbums]);
+
+  const selectedPathGenreNodes = useMemo(() => {
+    return selectedPath
+      .map((pathKey) => {
+        const filterAwareGenre = genreNodesWithAlbumCounts.find((genre) => genre.pathKey === pathKey);
+        const originalGenre = genreNodes.find((genre) => genre.pathKey === pathKey);
+
+        return filterAwareGenre || originalGenre;
+      })
+      .filter(Boolean);
+  }, [genreNodes, genreNodesWithAlbumCounts, selectedPath]);
 
   const visibleGenreNodes = useMemo(() => {
+    if (shouldShowResetFiltersOverlay) {
+      return [];
+    }
+
     if (selectedPath.length === 0) {
       return genreNodesWithAlbumCounts
         .filter((genre) => genre.tier === 1)
         .filter((genre) => genre.albumCount > 0);
     }
 
-    return selectedPath
-      .map((pathKey) => {
-        return genreNodesWithAlbumCounts.find((genre) => genre.pathKey === pathKey);
-      })
-      .filter(Boolean)
-      .filter((genre) => genre.albumCount > 0);
-  }, [genreNodesWithAlbumCounts, selectedPath]);
+    return selectedPathGenreNodes;
+  }, [genreNodesWithAlbumCounts, selectedPath.length, selectedPathGenreNodes, shouldShowResetFiltersOverlay]);
 
   function getAlbumsForGenre(genre, previousUsedIds = []) {
     if (!genre) {
@@ -135,10 +170,10 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
     }
 
     const acceptedGenreKeys = collectGenreAndDescendantKeys(genre.key, genre.node);
-    const matchingAlbums = albums.filter((album) => {
+    const matchingAlbums = visibleDisplayAlbums.filter((album) => {
       return getAlbumGenres(album).some((albumGenre) => acceptedGenreKeys.has(albumGenre));
     });
-    let unusedAlbums = matchingAlbums.filter((album) => !previousUsedIds.includes(album.id));
+    let unusedAlbums = matchingAlbums.filter((album) => !previousUsedIds.includes(getAlbumId(album)));
 
     if (unusedAlbums.length === 0) {
       unusedAlbums = matchingAlbums;
@@ -147,21 +182,31 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
     return shuffleAlbums(unusedAlbums).slice(0, ALBUMS_PER_RING);
   }
 
-  function keepAlbumsForPath(previousValue, nextPath, nextPathKey, nextAlbums = []) {
-    const nextValue = {};
-
-    nextPath.forEach((pathKey) => {
-      if (previousValue[pathKey]) {
-        nextValue[pathKey] = previousValue[pathKey];
-      }
-    });
-
-    if (nextPathKey) {
-      nextValue[nextPathKey] = nextAlbums;
+  useEffect(() => {
+    if (!currentPathKey) {
+      return;
     }
 
-    return nextValue;
-  }
+    const selectedGenreNode = genreNodesWithAlbumCounts.find((genre) => {
+      return genre.pathKey === currentPathKey;
+    });
+
+    if (!selectedGenreNode) {
+      return;
+    }
+
+    const nextAlbums = getAlbumsForGenre(selectedGenreNode, []);
+
+    setVisibleAlbumsByGenre((previousValue) => ({
+      ...previousValue,
+      [currentPathKey]: nextAlbums
+    }));
+
+    setUsedAlbumIdsByGenre((previousValue) => ({
+      ...previousValue,
+      [currentPathKey]: nextAlbums.map((album) => getAlbumId(album))
+    }));
+  }, [currentPathKey, genreNodesWithAlbumCounts, visibleDisplayAlbums]);
 
   function handleGenreSelect(pathKey) {
     const selectedIndex = selectedPath.indexOf(pathKey);
@@ -192,10 +237,24 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
     });
     setUsedAlbumIdsByGenre((previousValue) => ({
       ...previousValue,
-      [pathKey]: [...previousUsedIds, ...nextAlbums.map((album) => album.id)]
+      [pathKey]: [...previousUsedIds, ...nextAlbums.map((album) => getAlbumId(album))]
     }));
   }
 
+  function handleAlbumSelect(album) {
+    if (onAlbumSelect) {
+      onAlbumSelect(album);
+      return;
+    }
+
+    const albumId = getAlbumId(album);
+
+    if (!albumId) {
+      return;
+    }
+
+    navigate(`/albums/${encodeURIComponent(albumId)}`);
+  }
 
   function resetGenreFlow() {
     setSelectedPath([]);
@@ -215,7 +274,7 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
     }));
     setUsedAlbumIdsByGenre((previousValue) => ({
       ...previousValue,
-      [pathKey]: [...previousUsedIds, ...nextAlbums.map((album) => album.id)]
+      [pathKey]: [...previousUsedIds, ...nextAlbums.map((album) => getAlbumId(album))]
     }));
   }
 
@@ -227,7 +286,7 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
     );
   }
 
-  if (visibleGenreNodes.length === 0) {
+  if (visibleGenreNodes.length === 0 && !shouldShowResetFiltersOverlay) {
     return (
       <section className="genre-flow-empty">
         <p>No genres found in your library.</p>
@@ -244,8 +303,17 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
           {selectedPath.map((pathKey) => (
             <span key={pathKey}>/ {getSelectedGenreLabel(genreNodesWithAlbumCounts, pathKey)}</span>
           ))}
-
         </div>
+      )}
+
+      {shouldShowResetFiltersOverlay && (
+        <button
+          className="genre-flow-reset-overlay"
+          type="button"
+          onClick={onResetFilters}
+        >
+          Reset Filters?
+        </button>
       )}
 
       <div className="genre-bubble-field genre-bubble-field--map">
@@ -277,28 +345,34 @@ function GenreFlow({ albums = [], onAlbumSelect }) {
 
               {isCurrent && visibleAlbums.length > 0 && (
                 <div className="genre-ring genre-ring--albums" aria-label={`${genre.name} album ring`}>
-                  {visibleAlbums.map((album, index) => (
-                    <button
-                      className="genre-ring-album"
-                      type="button"
-                      style={getAlbumPosition(index, visibleAlbums.length + 1)}
-                      onClick={() => onAlbumSelect?.(album)}
-                      key={album.id}
-                    >
-                      <div className="genre-ring-cover">
-                        {album.coverImage ? (
-                          <img src={album.coverImage} alt={`${album.title} cover`} />
-                        ) : (
-                          <span>{album.title.slice(0, 2).toUpperCase()}</span>
-                        )}
-                      </div>
+                  {visibleAlbums.map((album, index) => {
+                    const albumId = getAlbumId(album);
+                    const completionPercentage = getAlbumCompletionPercentage(album, albumProgress);
 
-                      <div className="genre-ring-label">
-                        <strong>{album.title}</strong>
-                        <span>{album.artistName}</span>
-                      </div>
-                    </button>
-                  ))}
+                    return (
+                      <button
+                        className="genre-ring-album"
+                        type="button"
+                        style={getAlbumPosition(index, visibleAlbums.length + 1)}
+                        onClick={() => handleAlbumSelect(album)}
+                        key={albumId}
+                      >
+                        <div className="genre-ring-cover">
+                          {album.coverImage ? (
+                            <img src={album.coverImage} alt={`${album.title} cover`} />
+                          ) : (
+                            <span>{album.title.slice(0, 2).toUpperCase()}</span>
+                          )}
+                        </div>
+
+                        <div className="genre-ring-label">
+                          <strong>{album.title}</strong>
+                          <span>{album.artistName}</span>
+                          <span className="album-card-percentage-badge">{completionPercentage}%</span>
+                        </div>
+                      </button>
+                    );
+                  })}
 
                   <button
                     className="genre-ring-refresh"

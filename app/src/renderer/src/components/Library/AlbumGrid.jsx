@@ -1,104 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AlbumCard from "./AlbumCard";
 import { useProgression } from "../../context/ProgressionContext";
+import { getAlbumsForDisplay, getAlbumId } from "../../utils/albumUtils.js";
 import "../../styles/library.css";
 
-function normaliseAlbumText(value = "") {
-  return String(value)
-    .toLowerCase()
-    .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function getAlbumId(album = {}) {
-  return album.id || album.albumId || "";
-}
-
-function getAlbumTitle(album = {}) {
-  return album.title || album.name || "";
-}
-
-function getAlbumArtist(album = {}) {
-  return album.firstBilledArtistName || album.artistName || album.artist || "";
-}
-
-function getAlbumTrackCount(album = {}) {
-  return Number(album.totalTracks || album.total_tracks || album.trackCount || album.tracks?.total || 0);
-}
-
-function getAlbumReleaseDate(album = {}) {
-  return album.releaseDate || album.release_date || "";
-}
-
-function getAlbumCoverImage(album = {}) {
-  return album.coverImage || album.imageUrl || album.images?.[0]?.url || "";
-}
-
-function getAlbumProgressScore(album = {}, albumProgress = {}) {
-  const albumId = getAlbumId(album);
-  const storedProgress = albumId ? albumProgress[albumId] : null;
-
-  return Number(
-    storedProgress?.playCount ||
-    storedProgress?.plays ||
-    storedProgress?.songsListened ||
-    album.playCount ||
-    album.plays ||
-    album.songsListened ||
-    0
-  );
-}
-
-function getDisplayDuplicateKey(album = {}) {
-  return [
-    normaliseAlbumText(getAlbumTitle(album)),
-    normaliseAlbumText(getAlbumArtist(album)),
-    getAlbumTrackCount(album),
-    getAlbumReleaseDate(album)
-  ].join("::");
-}
-
-function chooseBestAlbumForDisplay(currentAlbum, nextAlbum, albumProgress = {}) {
-  const currentScore = getAlbumProgressScore(currentAlbum, albumProgress);
-  const nextScore = getAlbumProgressScore(nextAlbum, albumProgress);
-
-  if (nextScore > currentScore) {
-    return nextAlbum;
-  }
-
-  if (currentScore > nextScore) {
-    return currentAlbum;
-  }
-
-  const currentCoverImage = getAlbumCoverImage(currentAlbum);
-  const nextCoverImage = getAlbumCoverImage(nextAlbum);
-
-  if (!currentCoverImage && nextCoverImage) {
-    return nextAlbum;
-  }
-
-  return currentAlbum;
-}
-
-function getAlbumsForDisplay(albums = [], albumProgress = {}) {
-  const albumGroups = new Map();
-
-  albums.forEach((album) => {
-    const duplicateKey = getDisplayDuplicateKey(album);
-    const existingAlbum = albumGroups.get(duplicateKey);
-
-    if (!existingAlbum) {
-      albumGroups.set(duplicateKey, album);
-      return;
-    }
-
-    albumGroups.set(duplicateKey, chooseBestAlbumForDisplay(existingAlbum, album, albumProgress));
-  });
-
-  return Array.from(albumGroups.values());
-}
+const INITIAL_RENDERED_ALBUMS = 60;
+const RENDERED_ALBUM_BATCH_SIZE = 40;
 
 function AlbumGrid({
   albums = [],
@@ -109,13 +16,54 @@ function AlbumGrid({
   onVisibleAlbumCountChange
 }) {
   const { albumProgress = {} } = useProgression();
-  const visibleAlbums = getAlbumsForDisplay(albums, albumProgress);
+  const loadMoreRef = useRef(null);
+  const [renderedAlbumCount, setRenderedAlbumCount] = useState(INITIAL_RENDERED_ALBUMS);
+  const visibleAlbums = useMemo(() => {
+    return getAlbumsForDisplay(albums, albumProgress);
+  }, [albums, albumProgress]);
+  const renderedAlbums = useMemo(() => {
+    return visibleAlbums.slice(0, renderedAlbumCount);
+  }, [renderedAlbumCount, visibleAlbums]);
 
   useEffect(() => {
     if (onVisibleAlbumCountChange) {
       onVisibleAlbumCountChange(visibleAlbums.length);
     }
   }, [onVisibleAlbumCountChange, visibleAlbums.length]);
+
+  useEffect(() => {
+    setRenderedAlbumCount(INITIAL_RENDERED_ALBUMS);
+  }, [albums, albumProgress]);
+
+  useEffect(() => {
+    const loadMoreElement = loadMoreRef.current;
+
+    if (!loadMoreElement || renderedAlbumCount >= visibleAlbums.length) {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      const [entry] = entries;
+
+      if (!entry.isIntersecting) {
+        return;
+      }
+
+      setRenderedAlbumCount((currentCount) => {
+        return Math.min(currentCount + RENDERED_ALBUM_BATCH_SIZE, visibleAlbums.length);
+      });
+    }, {
+      root: null,
+      rootMargin: "600px 0px",
+      threshold: 0
+    });
+
+    observer.observe(loadMoreElement);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [renderedAlbumCount, visibleAlbums.length]);
 
   if (albums.length === 0) {
     return (
@@ -130,15 +78,18 @@ function AlbumGrid({
       className="album-grid"
       style={{ gridTemplateColumns: `repeat(${albumsPerRow}, minmax(0, 1fr))` }}
     >
-      {visibleAlbums.map((album) => (
+      {renderedAlbums.map((album) => (
         <AlbumCard
           album={album}
           showAlbumName={showAlbumNames}
           showArtistName={showArtistNames}
           onSelect={onAlbumSelect}
-          key={album.id}
+          key={getAlbumId(album)}
         />
       ))}
+      {renderedAlbumCount < visibleAlbums.length && (
+        <div className="album-grid-load-more" ref={loadMoreRef} aria-hidden="true" />
+      )}
     </div>
   );
 }

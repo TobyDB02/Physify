@@ -1,4 +1,7 @@
+import { useMemo } from "react";
 import { useLibrary } from "../../context/LibraryContext.jsx";
+import { useProgression } from "../../context/ProgressionContext";
+import { getAlbumsForDisplay } from "../../utils/albumUtils.js";
 import "../../styles/library.css";
 
 function normaliseGenreKey(value = "") {
@@ -43,9 +46,14 @@ function LibraryFilters({
   onResetFilters
 }) {
   const { genreTree = {} } = useLibrary();
+  const { albumProgress = {} } = useProgression();
+  const visibleAlbums = useMemo(() => {
+    return getAlbumsForDisplay(albums, albumProgress);
+  }, [albums, albumProgress]);
+
   const genres = Array.from(
     new Set(
-      albums.flatMap((album) => {
+      visibleAlbums.flatMap((album) => {
         const albumGenres = Array.isArray(album.genres) && album.genres.length > 0
           ? album.genres
           : [album.genre];
@@ -57,7 +65,7 @@ function LibraryFilters({
 
   const artistLetters = Array.from(
     new Set(
-      albums
+      visibleAlbums
         .map((album) => album.artistName?.trim()?.charAt(0)?.toUpperCase())
         .filter(Boolean)
     )

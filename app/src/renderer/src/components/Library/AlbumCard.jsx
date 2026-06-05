@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useLibrary } from "../../context/LibraryContext.jsx";
 import { useProgression } from "../../context/ProgressionContext.jsx";
+import { getAlbumCompletionPercentage, getAlbumId } from "../../utils/albumUtils.js";
 import "../../styles/library.css";
 
 function normaliseGenreKey(value = "") {
@@ -51,19 +52,8 @@ function AlbumCard({
   const displayedGenreKey = albumGenres[0] || "Unknown";
   const displayedGenre = findGenreLabel(genreTree, displayedGenreKey) || formatGenreFallback(displayedGenreKey);
 
-  const albumId = album.id || album.albumId;
-  const storedAlbumProgress = albumId ? albumProgress[albumId] : null;
-  const albumPlayCount = Number(storedAlbumProgress?.playCount || album.playCount || 0);
-  const totalTracks = Number(
-    album.totalTracks ||
-    album.total_tracks ||
-    album.trackCount ||
-    album.tracks?.total ||
-    (Array.isArray(album.songs) ? album.songs.length : 0)
-  );
-  const calculatedCompletionPercentage = totalTracks > 0
-    ? Math.min(Math.round((albumPlayCount / totalTracks) * 100), 100)
-    : Number(album.completionPercentage) || 0;
+  const albumId = getAlbumId(album);
+  const calculatedCompletionPercentage = getAlbumCompletionPercentage(album, albumProgress);
 
   function handleSelect() {
     if (onSelect) {
@@ -71,7 +61,11 @@ function AlbumCard({
       return;
     }
 
-    navigate(`/albums/${album.id}`);
+    if (!albumId) {
+      return;
+    }
+
+    navigate(`/albums/${encodeURIComponent(albumId)}`);
   }
 
   return (

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLibrary } from "../context/LibraryContext.jsx";
+import { useProgression } from "../context/ProgressionContext";
 
 import CoverFlow from "../components/Library/CoverFlow";
 import AlbumGrid from "../components/Library/AlbumGrid";
 import GenreFlow from "../components/Library/GenreFlow";
 import LibraryFilters from "../components/Library/LibraryFilters";
+import { getAlbumCompletionPercentage, getAlbumId, getAlbumsForDisplay } from "../utils/albumUtils.js";
 import "../styles/library.css";
 
 const GENRE_SYNC_STATUS_KEY = "physifyGenreSyncStatus";
@@ -32,13 +34,14 @@ function Library() {
     setShowArtistNames
   } = useLibrary();
 
+  const { albumProgress = {} } = useProgression();
+
   const [selectedGenre, setSelectedGenre] = useState("all");
   const [selectedGenres, setSelectedGenres] = useState([]);
   const [isGenreListOpen, setIsGenreListOpen] = useState(false);
   const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
   const [selectedListenStatus, setSelectedListenStatus] = useState("all");
   const [selectedCoverFlowAlbumId, setSelectedCoverFlowAlbumId] = useState(null);
-  const [visibleAlbumCount, setVisibleAlbumCount] = useState(0);
   const [isGenreSyncing, setIsGenreSyncing] = useState(() => {
     const storedSyncStatus = window.localStorage.getItem(GENRE_SYNC_STATUS_KEY);
     if (!storedSyncStatus) return false;
@@ -81,7 +84,7 @@ function Library() {
       const artistFirstLetter = album.artistName?.trim()?.charAt(0)?.toUpperCase();
       const matchesArtistLetter = selectedArtistLetter === "all" || artistFirstLetter === selectedArtistLetter;
 
-      const completion = Number(album.completionPercentage || 0);
+      const completion = getAlbumCompletionPercentage(album, albumProgress);
       const matchesListenStatus =
         selectedListenStatus === "all" ||
         (selectedListenStatus === "listened" && completion === 100) ||
@@ -90,7 +93,16 @@ function Library() {
 
       return matchesGenre && matchesArtistLetter && matchesListenStatus;
     });
-  }, [filteredAlbums, selectedGenre, selectedGenres, selectedArtistLetter, selectedListenStatus, viewMode]);
+  }, [albumProgress, filteredAlbums, selectedGenre, selectedGenres, selectedArtistLetter, selectedListenStatus, viewMode]);
+
+  const visibleLibraryAlbums = useMemo(() => {
+    return getAlbumsForDisplay(libraryFilterAlbums, albumProgress);
+  }, [albumProgress, libraryFilterAlbums]);
+
+  const areLibraryFiltersActive = selectedGenre !== "all" ||
+    selectedGenres.length > 0 ||
+    selectedArtistLetter !== "all" ||
+    selectedListenStatus !== "all";
 
   const genreSyncArtistCount = useMemo(() => {
     const artistNames = filteredAlbums
@@ -103,19 +115,19 @@ function Library() {
   useEffect(() => {
     if (viewMode !== "cover-flow") return;
 
-    if (libraryFilterAlbums.length === 0) {
+    if (visibleLibraryAlbums.length === 0) {
       setSelectedCoverFlowAlbumId(null);
       return;
     }
 
-    const selectedAlbumStillVisible = libraryFilterAlbums.some((album) => {
-      return album.id === selectedCoverFlowAlbumId;
+    const selectedAlbumStillVisible = visibleLibraryAlbums.some((album) => {
+      return getAlbumId(album) === selectedCoverFlowAlbumId;
     });
 
     if (!selectedAlbumStillVisible) {
-      setSelectedCoverFlowAlbumId(libraryFilterAlbums[0].id);
+      setSelectedCoverFlowAlbumId(getAlbumId(visibleLibraryAlbums[0]));
     }
-  }, [libraryFilterAlbums, selectedCoverFlowAlbumId, viewMode]);
+  }, [selectedCoverFlowAlbumId, viewMode, visibleLibraryAlbums]);
 
   useEffect(() => {
     const countdownTimer = window.setInterval(() => {
@@ -388,22 +400,26 @@ function Library() {
 
 
       <section className="library-placeholder-section">
-        <h2>Albums - {viewMode === "grid" && visibleAlbumCount > 0 ? visibleAlbumCount : libraryFilterAlbums.length}</h2>
+        <h2>Albums - {visibleLibraryAlbums.length}</h2>
         {viewMode === "cover-flow" ? (
           <CoverFlow
             albums={libraryFilterAlbums}
             selectedAlbumId={selectedCoverFlowAlbumId}
-            onAlbumSelect={(album) => setSelectedCoverFlowAlbumId(album.id)}
+            onAlbumSelect={(album) => setSelectedCoverFlowAlbumId(getAlbumId(album))}
           />
         ) : viewMode === "genre-flow" ? (
-          <GenreFlow albums={libraryFilterAlbums} />
+          <GenreFlow
+            albums={filteredAlbums}
+            displayAlbums={libraryFilterAlbums}
+            areFiltersActive={areLibraryFiltersActive}
+            onResetFilters={resetLibraryFilters}
+          />
         ) : (
           <AlbumGrid
             albums={libraryFilterAlbums}
             albumsPerRow={albumsPerRow}
             showAlbumNames={showAlbumNames}
             showArtistNames={showArtistNames}
-            onVisibleAlbumCountChange={setVisibleAlbumCount}
           />
         )}
       </section>

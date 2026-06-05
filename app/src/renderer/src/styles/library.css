@@ -131,6 +131,13 @@
   gap: 18px;
 }
 
+.album-grid-load-more {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}
+
 .album-grid-empty {
   padding: 24px;
   display: grid;
@@ -400,6 +407,11 @@
   font-size: 0.82rem;
 }
 
+.cover-flow-info .album-card-percentage-badge {
+  width: fit-content;
+  margin-top: 6px;
+}
+
 @media (max-width: 1000px) {
   .album-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -433,6 +445,7 @@
 }
 /* --- Genre Flow Styles --- */
 .genre-flow {
+  position: relative;
   max-height: 820px;
   min-height: 680px;
   padding: 32px;
@@ -489,6 +502,17 @@
 .genre-flow-path span {
   color: #ddd;
   font-weight: 700;
+}
+
+.genre-flow {
+  position: relative;
+  max-height: 820px;
+  min-height: 680px;
+  padding: 32px;
+  overflow: auto;
+  background: radial-gradient(circle at center, #1a1a1a 0%, #121212 62%);
+  border: 1px solid #252525;
+  border-radius: 18px;
 }
 
 .genre-bubble-field {
@@ -850,6 +874,15 @@
   white-space: nowrap;
 }
 
+.genre-ring-label .album-card-percentage-badge {
+  align-self: center;
+  max-width: fit-content;
+  color: #1db954;
+  font-size: 0.68rem;
+  overflow: visible;
+  text-overflow: unset;
+}
+
 .genre-ring-refresh {
   background: #1db954;
   color: #000;
@@ -862,6 +895,10 @@
     max-height: 720px;
     min-height: 560px;
     padding: 20px;
+  }
+
+  .genre-flow-reset-overlay {
+    top: 110px;
   }
 
   .genre-flow-path {

@@ -1,4 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useProgression } from "../../context/ProgressionContext";
+import {
+  getAlbumCompletionPercentage,
+  getAlbumId,
+  getAlbumsForDisplay
+} from "../../utils/albumUtils.js";
 import "../../styles/library.css";
 
 const MAX_VISIBLE_COVERS = 21;
@@ -11,9 +18,15 @@ function clampIndex(value, min, max) {
 
 function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
   const flowRef = useRef(null);
-  const [windowStartIndex, setWindowStartIndex] = useState(0);
+  const navigate = useNavigate();
 
-  const maxWindowStartIndex = Math.max(albums.length - MAX_VISIBLE_COVERS, 0);
+  const [windowStartIndex, setWindowStartIndex] = useState(0);
+  const { albumProgress = {} } = useProgression();
+  const visibleAlbums = useMemo(() => {
+    return getAlbumsForDisplay(albums, albumProgress);
+  }, [albums, albumProgress]);
+
+  const maxWindowStartIndex = Math.max(visibleAlbums.length - MAX_VISIBLE_COVERS, 0);
 
   useEffect(() => {
     setWindowStartIndex((previousIndex) => {
@@ -22,9 +35,9 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
   }, [maxWindowStartIndex]);
 
   useEffect(() => {
-    if (!selectedAlbumId || albums.length <= MAX_VISIBLE_COVERS) return;
+    if (!selectedAlbumId || visibleAlbums.length <= MAX_VISIBLE_COVERS) return;
 
-    const selectedIndex = albums.findIndex((album) => album.id === selectedAlbumId);
+    const selectedIndex = visibleAlbums.findIndex((album) => getAlbumId(album) === selectedAlbumId);
     if (selectedIndex < 0) return;
 
     const halfWindow = Math.floor(MAX_VISIBLE_COVERS / 2);
@@ -36,36 +49,36 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
       if (!flowRef.current) return;
       flowRef.current.scrollLeft = nextStartIndex * COVER_ITEM_WIDTH;
     });
-  }, [albums, maxWindowStartIndex, selectedAlbumId]);
+  }, [visibleAlbums, maxWindowStartIndex, selectedAlbumId]);
 
   const visibleWindow = useMemo(() => {
-    if (albums.length <= MAX_VISIBLE_COVERS) {
+    if (visibleAlbums.length <= MAX_VISIBLE_COVERS) {
       return {
-        albums: albums.map((album, index) => ({ album, realIndex: index })),
+        albums: visibleAlbums.map((album, index) => ({ album, realIndex: index })),
         startIndex: 0,
-        endIndex: albums.length,
+        endIndex: visibleAlbums.length,
         beforeWidth: 0,
         afterWidth: 0
       };
     }
 
     const startIndex = clampIndex(windowStartIndex - OVERSCAN_COVERS, 0, maxWindowStartIndex);
-    const endIndex = Math.min(startIndex + MAX_VISIBLE_COVERS + OVERSCAN_COVERS * 2, albums.length);
+    const endIndex = Math.min(startIndex + MAX_VISIBLE_COVERS + OVERSCAN_COVERS * 2, visibleAlbums.length);
 
     return {
-      albums: albums.slice(startIndex, endIndex).map((album, index) => ({
+      albums: visibleAlbums.slice(startIndex, endIndex).map((album, index) => ({
         album,
         realIndex: startIndex + index
       })),
       startIndex,
       endIndex,
       beforeWidth: startIndex * COVER_ITEM_WIDTH,
-      afterWidth: Math.max(albums.length - endIndex, 0) * COVER_ITEM_WIDTH
+      afterWidth: Math.max(visibleAlbums.length - endIndex, 0) * COVER_ITEM_WIDTH
     };
-  }, [albums, maxWindowStartIndex, windowStartIndex]);
+  }, [visibleAlbums, maxWindowStartIndex, windowStartIndex]);
 
   function handleScroll(event) {
-    if (albums.length <= MAX_VISIBLE_COVERS) return;
+    if (visibleAlbums.length <= MAX_VISIBLE_COVERS) return;
 
     const nextStartIndex = clampIndex(
       Math.floor(event.currentTarget.scrollLeft / COVER_ITEM_WIDTH),
@@ -78,7 +91,21 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
     });
   }
 
-  if (albums.length === 0) {
+  function handleAlbumSelect(album) {
+    if (onAlbumSelect) {
+      onAlbumSelect(album);
+    }
+
+    const albumId = getAlbumId(album);
+
+    if (!albumId) {
+      return;
+    }
+
+    navigate(`/albums/${encodeURIComponent(albumId)}`);
+  }
+
+  if (visibleAlbums.length === 0) {
     return (
       <section className="cover-flow-empty">
         <p>No albums available for cover flow.</p>
@@ -102,7 +129,9 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
       )}
 
       {visibleWindow.albums.map(({ album, realIndex }) => {
-        const isSelected = selectedAlbumId === album.id;
+        const albumId = getAlbumId(album);
+        const completionPercentage = getAlbumCompletionPercentage(album, albumProgress);
+        const isSelected = selectedAlbumId === albumId;
         const centreIndex = windowStartIndex + Math.floor(MAX_VISIBLE_COVERS / 2);
         const offset = realIndex - centreIndex;
 
@@ -110,9 +139,9 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
           <button
             className={isSelected ? "cover-flow-item selected" : "cover-flow-item"}
             type="button"
-            style={{ "--cover-offset": offset }}
-            onClick={() => onAlbumSelect?.(album)}
-            key={album.id}
+            style={{ "--cover-offset": offset, "--album-listened-percentage": `${completionPercentage}%` }}
+            onClick={() => handleAlbumSelect(album)}
+            key={albumId}
           >
             <div className="cover-flow-cover">
               {album.coverImage ? (
@@ -130,6 +159,7 @@ function CoverFlow({ albums = [], selectedAlbumId = null, onAlbumSelect }) {
             <div className="cover-flow-info">
               <h3>{album.title}</h3>
               <p>{album.artistName}</p>
+              <span className="album-card-percentage-badge">{completionPercentage}%</span>
             </div>
           </button>
         );
