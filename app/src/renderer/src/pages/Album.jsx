@@ -168,7 +168,7 @@ function getHeatmapTowerTickRows(rows = []) {
   return rows.map((row, index) => {
     const rowMiddle = index * 100 + 50;
     const safeWidth = clampTowerWidth(row.width || 0);
-    const tickWidth = Math.max(14, Math.min(safeWidth * 0.7));
+    const tickWidth = Math.max(14, Math.min(safeWidth * 0.42, 38));
     const tickHeight = 20;
 
     return {
@@ -180,6 +180,51 @@ function getHeatmapTowerTickRows(rows = []) {
       y2: rowMiddle + tickHeight / 2
     };
   });
+}
+
+function getHeatmapTowerRunArrows(rows = []) {
+  const arrows = [];
+  const minimumRunLength = 3;
+  const relationshipThreshold = 0.5;
+  let runStartIndex = null;
+
+  rows.forEach((row, index) => {
+    const hasNextRow = index < rows.length - 1;
+    const nextRow = hasNextRow ? rows[index + 1] : null;
+    const isHighListeningLevel = row.heatLevel === 4 || row.heatLevel === 5;
+    const isNextSameHighLevel = nextRow ? nextRow.heatLevel === row.heatLevel : false;
+    const isCloseToNext = hasNextRow && row.relationshipToNext < relationshipThreshold;
+
+    if (isHighListeningLevel && isNextSameHighLevel && isCloseToNext) {
+      if (runStartIndex === null) {
+        runStartIndex = index;
+      }
+      return;
+    }
+
+    if (runStartIndex !== null) {
+      const runEndIndex = index;
+      const runLength = runEndIndex - runStartIndex + 1;
+
+      if (runLength >= minimumRunLength) {
+        const startY = runStartIndex * 100 + 50;
+        const endY = runEndIndex * 100 + 50;
+        const arrowX = 50;
+        const controlY = (startY + endY) / 2;
+        const startX = arrowX;
+        const endX = arrowX;
+
+        arrows.push({
+          key: `heatmap-run-${runStartIndex}-${runEndIndex}`,
+          d: `M ${startX.toFixed(2)} ${startY.toFixed(2)} C ${arrowX.toFixed(2)} ${controlY.toFixed(2)}, ${arrowX.toFixed(2)} ${controlY.toFixed(2)}, ${endX.toFixed(2)} ${endY.toFixed(2)}`
+        });
+      }
+
+      runStartIndex = null;
+    }
+  });
+
+  return arrows;
 }
 
 function Album() {
@@ -206,9 +251,16 @@ function Album() {
   const [showHeatmap, setShowHeatmap] = useState(() => {
     return window.localStorage.getItem("physify-album-heatmap-view") === "true";
   });
+  const [showHeatmapDetail, setShowHeatmapDetail] = useState(() => {
+    return window.localStorage.getItem("physify-album-heatmap-detail-view") !== "false";
+  });
   useEffect(() => {
     window.localStorage.setItem("physify-album-heatmap-view", String(showHeatmap));
   }, [showHeatmap]);
+
+  useEffect(() => {
+    window.localStorage.setItem("physify-album-heatmap-detail-view", String(showHeatmapDetail));
+  }, [showHeatmapDetail]);
 
   const localLibraryAlbum = useMemo(() => {
     return findLocalAlbumById(libraryAlbums, albumId);
@@ -457,7 +509,9 @@ function Album() {
         heatLevel: heatmapData?.heatLevel || 0,
         topWidth: heatmapShape.topWidth || 0,
         width: heatmapShape.width || 0,
-        bottomWidth: heatmapShape.bottomWidth || 0
+        bottomWidth: heatmapShape.bottomWidth || 0,
+        playedFraction: heatmapShape.playedFraction || 0,
+        relationshipToNext: heatmapShape.relationshipToNext || 0
       };
     });
   }, [selectedAlbum, trackHeatmapData]);
@@ -473,6 +527,10 @@ function Album() {
 
   const heatmapTowerTickRows = useMemo(() => {
     return getHeatmapTowerTickRows(trackHeatmapRows);
+  }, [trackHeatmapRows]);
+
+  const heatmapTowerRunArrows = useMemo(() => {
+    return getHeatmapTowerRunArrows(trackHeatmapRows);
   }, [trackHeatmapRows]);
 
   const albumStats = useMemo(() => {
@@ -796,6 +854,13 @@ function Album() {
                 <div className="album-heatmap-scale-cell track-row-heatmap-level-4" />
                 <div className="album-heatmap-scale-cell track-row-heatmap-level-5" />
                 <span>Most played</span>
+                <button
+                  className={`secondary-button album-heatmap-toggle${showHeatmapDetail ? " album-heatmap-toggle-active" : ""}`}
+                  type="button"
+                  onClick={() => setShowHeatmapDetail((currentValue) => !currentValue)}
+                >
+                  {showHeatmapDetail ? "Hide Detail" : "Show Detail"}
+                </button>
               </div>
             )}
           </div>
@@ -812,7 +877,7 @@ function Album() {
         <h2>{showHeatmap ? "Track Heatmap" : "Track List"}</h2>
 
         <div className={`track-list${showHeatmap ? " track-list-heatmap" : ""}`}>
-          {showHeatmap && trackHeatmapRows.length > 0 && (
+          {showHeatmap && showHeatmapDetail && trackHeatmapRows.length > 0 && (
             <div className="track-heatmap-tower" aria-hidden="true">
               <svg
                 className="track-heatmap-tower-svg"
@@ -821,6 +886,27 @@ function Album() {
                 focusable="false"
               >
                 <path className="track-heatmap-tower-path" d={heatmapTowerPath} />
+                <defs>
+                  <marker
+                    id="heatmap-run-arrow-head"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="6"
+                    refY="4"
+                    orient="auto"
+                    markerUnits="strokeWidth"
+                  >
+                    <path d="M 0 0 L 8 4 L 0 8 Z" className="track-heatmap-run-arrow-head" />
+                  </marker>
+                </defs>
+                {heatmapTowerRunArrows.map((arrow) => (
+                  <path
+                    className="track-heatmap-run-arrow"
+                    d={arrow.d}
+                    key={arrow.key}
+                    markerEnd="url(#heatmap-run-arrow-head)"
+                  />
+                ))}
                 <path className="track-heatmap-tower-outline" d={heatmapTowerEdges.leftPath} />
                 <path className="track-heatmap-tower-outline" d={heatmapTowerEdges.rightPath} />
                 {heatmapTowerTickRows.map((tick) => (
