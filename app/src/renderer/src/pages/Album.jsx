@@ -4,6 +4,7 @@ import { usePlayer } from "../context/PlayerContext.jsx";
 import { useQueue } from "../context/QueueContext.jsx";
 import { useProgression } from "../context/ProgressionContext.jsx";
 import { useLibrary } from "../context/LibraryContext.jsx";
+import { getSongsWithHeatmapData } from "../components/Stats/AlbumHeatmap.jsx";
 
 import "../styles/albums.css";
 
@@ -67,6 +68,118 @@ function getPreferredAlbumGenre(localAlbum = null, selectedAlbum = null) {
   }
 
   return "Unknown";
+}
+
+function clampTowerWidth(width = 0) {
+  return Math.max(0, Math.min(Number(width) || 0, 100));
+}
+
+function getTowerX(width = 0, side = "left") {
+  const safeWidth = clampTowerWidth(width);
+  const halfWidth = safeWidth / 2;
+
+  return side === "right" ? 50 + halfWidth : 50 - halfWidth;
+}
+
+function createSmoothTowerSidePath(points = []) {
+  if (points.length === 0) {
+    return "";
+  }
+
+  return points.reduce((path, point, index) => {
+    if (index === 0) {
+      return `M ${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+    }
+
+    const previousPoint = points[index - 1];
+    const controlY = (previousPoint.y + point.y) / 2;
+
+    return `${path} C ${previousPoint.x.toFixed(2)} ${controlY.toFixed(2)}, ${point.x.toFixed(2)} ${controlY.toFixed(2)}, ${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+  }, "");
+}
+
+
+function getHeatmapTowerPath(rows = []) {
+  if (rows.length === 0) {
+    return "";
+  }
+
+  const rightSidePoints = [];
+  const leftSidePoints = [];
+
+  rows.forEach((row, index) => {
+    const rowTop = index * 100;
+    const rowMiddle = rowTop + 50;
+    const rowBottom = rowTop + 100;
+
+    rightSidePoints.push(
+      { x: getTowerX(row.topWidth, "right"), y: rowTop },
+      { x: getTowerX(row.width, "right"), y: rowMiddle },
+      { x: getTowerX(row.bottomWidth, "right"), y: rowBottom }
+    );
+
+    leftSidePoints.push(
+      { x: getTowerX(row.topWidth, "left"), y: rowTop },
+      { x: getTowerX(row.width, "left"), y: rowMiddle },
+      { x: getTowerX(row.bottomWidth, "left"), y: rowBottom }
+    );
+  });
+
+  const rightPath = createSmoothTowerSidePath(rightSidePoints);
+  const leftPath = createSmoothTowerSidePath([...leftSidePoints].reverse()).replace(/^M/, "L");
+
+  return `${rightPath} ${leftPath} Z`;
+}
+
+function getHeatmapTowerEdgePaths(rows = []) {
+  if (rows.length === 0) {
+    return { leftPath: "", rightPath: "" };
+  }
+
+  const rightSidePoints = [];
+  const leftSidePoints = [];
+
+  rows.forEach((row, index) => {
+    const rowTop = index * 100;
+    const rowMiddle = rowTop + 50;
+    const rowBottom = rowTop + 100;
+
+    rightSidePoints.push(
+      { x: getTowerX(row.topWidth, "right"), y: rowTop },
+      { x: getTowerX(row.width, "right"), y: rowMiddle },
+      { x: getTowerX(row.bottomWidth, "right"), y: rowBottom }
+    );
+
+    leftSidePoints.push(
+      { x: getTowerX(row.topWidth, "left"), y: rowTop },
+      { x: getTowerX(row.width, "left"), y: rowMiddle },
+      { x: getTowerX(row.bottomWidth, "left"), y: rowBottom }
+    );
+  });
+
+  return {
+    leftPath: createSmoothTowerSidePath(leftSidePoints),
+    rightPath: createSmoothTowerSidePath(rightSidePoints)
+  };
+}
+
+
+function getHeatmapTowerTickRows(rows = []) {
+  return rows.map((row, index) => {
+    const rowMiddle = index * 100 + 50;
+    const safeWidth = clampTowerWidth(row.width || 0);
+    const tickWidth = Math.max(14, Math.min(safeWidth * 0.7));
+    const tickHeight = 20;
+
+    return {
+      key: `${row.key}-tick`,
+      y: rowMiddle,
+      x1: 50 - tickWidth / 2,
+      x2: 50 + tickWidth / 2,
+      y1: rowMiddle - tickHeight / 2,
+      y2: rowMiddle + tickHeight / 2
+    };
+  });
 }
 
 function Album() {
@@ -302,6 +415,66 @@ function Album() {
     loadDevices();
   }, []);
 
+  const trackHeatmapData = useMemo(() => {
+    const songs = selectedAlbum?.songs || [];
+    const songsWithPlayCounts = songs.map((song) => ({
+      ...song,
+      playCount: getSongPlayCount(song)
+    }));
+    const songsWithHeatmapData = getSongsWithHeatmapData(songsWithPlayCounts);
+
+    return songsWithHeatmapData.reduce((heatmapDataMap, song) => {
+      const songKey = song.id || song.uri || song.title;
+
+      if (songKey) {
+        heatmapDataMap[songKey] = {
+          heatLevel: song.heatLevel || 0,
+          heatmapShape: song.heatmapShape || null
+        };
+      }
+
+      return heatmapDataMap;
+    }, {});
+  }, [selectedAlbum, songProgress]);
+
+  const trackHeatmapRows = useMemo(() => {
+    const songs = selectedAlbum?.songs || [];
+
+    return songs.map((song, index) => {
+      const songKey = song.id || song.uri || song.title;
+      const heatmapData = songKey ? trackHeatmapData[songKey] : null;
+      const heatmapShape = heatmapData?.heatmapShape || {
+        topWidth: 0,
+        width: 0,
+        bottomWidth: 0,
+        playedFraction: 0,
+        relationshipToPrevious: 0,
+        relationshipToNext: 0
+      };
+
+      return {
+        key: songKey || `${song.title || "track"}-${index}`,
+        heatLevel: heatmapData?.heatLevel || 0,
+        topWidth: heatmapShape.topWidth || 0,
+        width: heatmapShape.width || 0,
+        bottomWidth: heatmapShape.bottomWidth || 0
+      };
+    });
+  }, [selectedAlbum, trackHeatmapData]);
+
+  const heatmapTowerPath = useMemo(() => {
+    return getHeatmapTowerPath(trackHeatmapRows);
+  }, [trackHeatmapRows]);
+
+  const heatmapTowerEdges = useMemo(() => {
+    return getHeatmapTowerEdgePaths(trackHeatmapRows);
+  }, [trackHeatmapRows]);
+
+
+  const heatmapTowerTickRows = useMemo(() => {
+    return getHeatmapTowerTickRows(trackHeatmapRows);
+  }, [trackHeatmapRows]);
+
   const albumStats = useMemo(() => {
     if (!selectedAlbum) {
       return {
@@ -447,16 +620,39 @@ function Album() {
     return `${minutes}m ${seconds}s`;
   }
 
+  function getHeatmapData(song) {
+    const songKey = song.id || song.uri || song.title;
+
+    if (!songKey) {
+      return null;
+    }
+
+    return trackHeatmapData[songKey] || null;
+  }
+
   function getHeatmapLevel(song) {
-    const playCount = getSongPlayCount(song);
+    return getHeatmapData(song)?.heatLevel || 0;
+  }
 
-    if (playCount >= 20) return 5;
-    if (playCount >= 10) return 4;
-    if (playCount >= 5) return 3;
-    if (playCount >= 2) return 2;
-    if (playCount >= 1) return 1;
+  function getHeatmapShape(song) {
+    return getHeatmapData(song)?.heatmapShape || {
+      topWidth: 0,
+      width: 0,
+      bottomWidth: 0,
+      playedFraction: 0,
+      relationshipToPrevious: 0,
+      relationshipToNext: 0
+    };
+  }
 
-    return 0;
+  function getHeatmapShapeStyle(song) {
+    const heatmapShape = getHeatmapShape(song);
+
+    return {
+      "--heatmap-top-width": `${heatmapShape.topWidth || 0}%`,
+      "--heatmap-mid-width": `${heatmapShape.width || 0}%`,
+      "--heatmap-bottom-width": `${heatmapShape.bottomWidth || 0}%`
+    };
   }
 
   function getTrackRowClassName(song) {
@@ -616,6 +812,46 @@ function Album() {
         <h2>{showHeatmap ? "Track Heatmap" : "Track List"}</h2>
 
         <div className={`track-list${showHeatmap ? " track-list-heatmap" : ""}`}>
+          {showHeatmap && trackHeatmapRows.length > 0 && (
+            <div className="track-heatmap-tower" aria-hidden="true">
+              <svg
+                className="track-heatmap-tower-svg"
+                viewBox={`0 0 100 ${trackHeatmapRows.length * 100}`}
+                preserveAspectRatio="none"
+                focusable="false"
+              >
+                <path className="track-heatmap-tower-path" d={heatmapTowerPath} />
+                <path className="track-heatmap-tower-outline" d={heatmapTowerEdges.leftPath} />
+                <path className="track-heatmap-tower-outline" d={heatmapTowerEdges.rightPath} />
+                {heatmapTowerTickRows.map((tick) => (
+                  <g className="track-heatmap-tower-tick-group" key={tick.key}>
+                    <line
+                      className="track-heatmap-tower-tick"
+                      x1={tick.x1}
+                      x2={tick.x2}
+                      y1={tick.y}
+                      y2={tick.y}
+                    />
+                    <line
+                      className="track-heatmap-tower-tick-end"
+                      x1={tick.x1}
+                      x2={tick.x1}
+                      y1={tick.y1}
+                      y2={tick.y2}
+                    />
+                    <line
+                      className="track-heatmap-tower-tick-end"
+                      x1={tick.x2}
+                      x2={tick.x2}
+                      y1={tick.y1}
+                      y2={tick.y2}
+                    />
+                  </g>
+                ))}
+              </svg>
+            </div>
+          )}
+
           {selectedAlbum?.songs?.length ? (
             selectedAlbum.songs.map((song, index) => (
               <button
@@ -628,6 +864,12 @@ function Album() {
               >
                 <span>{song.trackNumber || index + 1}</span>
                 <strong>{song.title}</strong>
+                {showHeatmap && (
+                  <span
+                    className="track-heatmap-spacer"
+                    aria-label={`Heatmap intensity level ${getHeatmapLevel(song)} out of 5`}
+                  />
+                )}
                 <span className="track-duration">{formatSongDuration(song)}</span>
                 <span className={`track-play-state${hasSongBeenPlayed(song) ? " track-played" : " track-unplayed"}`}>
                   {hasSongBeenPlayed(song) ? "✓" : "✕"}
@@ -638,6 +880,7 @@ function Album() {
             <div className="track-row">
               <span>-</span>
               <strong>Loading Tracks</strong>
+              {showHeatmap && <span className="track-heatmap-spacer" aria-label="Heatmap intensity level 0 out of 5" />}
               <span className="track-duration">--m --s</span>
               <span className="track-play-state track-unplayed">✕</span>
             </div>
@@ -645,6 +888,7 @@ function Album() {
             <div className="track-row">
               <span>-</span>
               <strong>No Tracks Loaded. Please Refresh</strong>
+              {showHeatmap && <span className="track-heatmap-spacer" aria-label="Heatmap intensity level 0 out of 5" />}
               <span className="track-duration">--m --s</span>
               <span className="track-play-state track-unplayed">✕</span>
             </div>

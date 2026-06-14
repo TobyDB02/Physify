@@ -71,24 +71,89 @@
 }
 
 .track-list {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
 .track-list-heatmap {
-    gap: 8px;
+    gap: 10px;
+}
+
+.track-heatmap-tower {
+    position: absolute;
+    top: 0;
+    right: 148px;
+    bottom: 0;
+    width: 96px;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.track-heatmap-tower-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+}
+
+.track-heatmap-tower-path {
+    fill: rgba(255, 255, 255, 0.92);
+    stroke: rgba(0, 0, 0, 0.45);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+    opacity: 1;
+}
+
+.track-heatmap-tower-outline {
+    fill: none;
+    stroke: rgba(0, 0, 0, 0.72);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.track-heatmap-tower-tick {
+    stroke: rgba(0, 0, 0, 0.55);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.75;
+}
+
+.track-heatmap-tower-tick-end {
+    stroke: rgba(0, 0, 0, 0.55);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.75;
+}
+
+.track-heatmap-spacer {
+    justify-self: stretch;
+    width: 96px;
+    height: 1px;
+    display: block;
+    pointer-events: none;
 }
 
 .track-row {
     padding: 14px 16px;
     display: grid;
-    grid-template-columns: 40px 1fr 90px 36px;
+    grid-template-columns: 40px 1fr 96px 90px 36px;
     gap: 12px;
-    align-items: center;
+    align-items: stretch;
     background: #181818;
     border: 1px solid #292929;
     border-radius: 12px;
+    position: relative;
+}
+
+.track-row > span,
+.track-row > strong {
+    align-self: center;
 }
 
 .track-row-button {
@@ -311,7 +376,16 @@
     }
 
     .track-row {
-        grid-template-columns: 32px 1fr 76px 32px;
+        grid-template-columns: 32px 1fr 70px 76px 32px;
+    }
+
+    .track-heatmap-tower {
+        right: 118px;
+        width: 70px;
+    }
+
+    .track-heatmap-spacer {
+        width: 70px;
     }
 
     .album-heatmap-scale {
