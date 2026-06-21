@@ -203,6 +203,10 @@ function Library() {
     setCurrentTime(updateStartedAt);
 
     await loadLibraryFunction();
+
+    if (loadLibraryFunction === loadFullLibrary) {
+      await syncLibraryGenres();
+    }
   }
 
   async function handleGenreSync() {

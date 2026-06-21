@@ -11,6 +11,7 @@ function Home({ isSpotifyOnboardingComplete = false }) {
   const [connectionLoading, setConnectionLoading] = useState(false);
   const [connectionError, setConnectionError] = useState("");
   const [hasOpenedSpotifyThisSession, setHasOpenedSpotifyThisSession] = useState(false);
+  const [showSpotifyPlayPauseStep, setShowSpotifyPlayPauseStep] = useState(false);
 
   const spotifyConnected = Boolean(spotifyProfile) || isSpotifyConnected;
   const connectedDevice = spotifyDevices.find((device) => device.is_active) || spotifyDevices[0] || activeDevice;
@@ -130,14 +131,19 @@ function Home({ isSpotifyOnboardingComplete = false }) {
     const spotifyWebPlayerUrl = "https://open.spotify.com/";
 
     setHasOpenedSpotifyThisSession(true);
-    window.dispatchEvent(new Event("physify:spotify-onboarding-complete"));
+    setShowSpotifyPlayPauseStep(true);
 
     if (window.electronAPI?.openExternal) {
       window.electronAPI.openExternal(spotifyWebPlayerUrl);
       return;
     }
 
-    window.location.href = spotifyWebPlayerUrl;
+    window.open(spotifyWebPlayerUrl, "_blank", "noopener,noreferrer");
+  }
+
+  function handleSpotifyPlayPauseContinue() {
+    setShowSpotifyPlayPauseStep(false);
+    window.dispatchEvent(new Event("physify:spotify-onboarding-complete"));
   }
 
   return (
@@ -149,7 +155,16 @@ function Home({ isSpotifyOnboardingComplete = false }) {
 
           {!isSpotifyOnboardingComplete ? (
             <>
-              {!spotifyConnected ? (
+              {showSpotifyPlayPauseStep ? (
+                <div className="home-actions home-actions-centered">
+                  <p className="home-tagline">
+                    On Spotify press "Play" then "Pause" on any song. Once done press "Continue".
+                  </p>
+                  <button className="primary-button" type="button" onClick={handleSpotifyPlayPauseContinue}>
+                    Continue
+                  </button>
+                </div>
+              ) : !spotifyConnected ? (
                 <div className="home-actions home-actions-centered">
                   <button
                     className="primary-button"

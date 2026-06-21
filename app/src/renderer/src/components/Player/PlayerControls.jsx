@@ -13,6 +13,7 @@ function PlayerControls({ disabled = false }) {
     setQueueResumed
   } = useQueue();
   const [controlError, setControlError] = useState("");
+  const [showSpotifyPlayHint, setShowSpotifyPlayHint] = useState(false);
   const [isControlLoading, setIsControlLoading] = useState(false);
 
   async function sendSpotifyControlRequest(endpoint, fallbackErrorMessage) {
@@ -37,6 +38,7 @@ function PlayerControls({ disabled = false }) {
 
     setIsControlLoading(true);
     setControlError("");
+    setShowSpotifyPlayHint(false);
 
     try {
       await sendSpotifyControlRequest(isPlaying ? "pause" : "play", "Spotify playback control failed");
@@ -48,8 +50,8 @@ function PlayerControls({ disabled = false }) {
       }
 
       setIsPlaying(!isPlaying);
-    } catch (err) {
-      setControlError(err.message || "Spotify playback control failed");
+    } catch {
+      setShowSpotifyPlayHint(true);
     } finally {
       setIsControlLoading(false);
     }
@@ -60,6 +62,7 @@ function PlayerControls({ disabled = false }) {
 
     setIsControlLoading(true);
     setControlError("");
+    setShowSpotifyPlayHint(false);
 
     try {
       if (queue.length > 0) {
@@ -80,6 +83,7 @@ function PlayerControls({ disabled = false }) {
 
     setIsControlLoading(true);
     setControlError("");
+    setShowSpotifyPlayHint(false);
 
     try {
       if (queue.length > 0) {
@@ -109,15 +113,23 @@ function PlayerControls({ disabled = false }) {
         ⏮
       </button>
 
-      <button
-        className="player-control-button primary"
-        type="button"
-        aria-label={isPlaying ? "Pause" : "Play"}
-        onClick={handlePlayPause}
-        disabled={controlsDisabled}
-      >
-        {isControlLoading ? "…" : isPlaying ? "⏸" : "▶"}
-      </button>
+      <div className="player-play-button-wrap">
+        {showSpotifyPlayHint && (
+          <div className="player-play-error-bubble" role="alert">
+            Opps! It seems you are not connected to spotify. Please 'Open' Spotify, and then press play then pause on any song in Spotify. Then enjoy Physify!
+          </div>
+        )}
+
+        <button
+          className="player-control-button primary"
+          type="button"
+          aria-label={isPlaying ? "Pause" : "Play"}
+          onClick={handlePlayPause}
+          disabled={controlsDisabled}
+        >
+          {isControlLoading ? "…" : isPlaying ? "⏸" : "▶"}
+        </button>
+      </div>
 
       <button
         className="player-control-button"

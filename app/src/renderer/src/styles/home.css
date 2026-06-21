@@ -51,6 +51,17 @@
   margin-top: 2rem;
 }
 
+.home-actions-centered .home-tagline {
+  width: 100%;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(29, 185, 84, 0.35);
+  border-radius: 18px;
+  background: rgba(29, 185, 84, 0.08);
+  color: #ffffff;
+  font-weight: 700;
+}
+
 .home-actions .primary-button,
 .home-actions .secondary-button {
   min-width: 190px;
@@ -138,6 +149,10 @@
   .home-actions {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .home-actions-centered .home-tagline {
+    font-size: 0.95rem;
   }
 
   .feature-grid {
