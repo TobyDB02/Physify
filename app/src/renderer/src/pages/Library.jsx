@@ -9,8 +9,35 @@ import LibraryFilters from "../components/Library/LibraryFilters";
 import { getAlbumCompletionPercentage, getAlbumId, getAlbumsForDisplay } from "../utils/albumUtils.js";
 import "../styles/library.css";
 
-const GENRE_SYNC_STATUS_KEY = "physifyGenreSyncStatus";
-const GENRE_SYNC_MS_PER_ARTIST = 1000;
+
+function getGenreSyncProgressPercent(progress = {}, elapsedMs = 0) {
+  const phase = progress?.phase || "idle";
+
+  if (phase === "planning") {
+    return 3;
+  }
+
+  if (phase === "complete") {
+    return 100;
+  }
+
+  if (phase === "error") {
+    return 100;
+  }
+
+  if (phase !== "syncing") {
+    return 0;
+  }
+
+  const totalArtists = Number(progress.artistsToSync) || 0;
+
+  if (totalArtists <= 0) {
+    return 3;
+  }
+
+  const expectedDurationMs = totalArtists * 1000;
+  return Math.min(96, Math.max(3, Math.round((elapsedMs / expectedDurationMs) * 100)));
+}
 
 function Library() {
   const {
@@ -21,6 +48,7 @@ function Library() {
     albumsPerRow,
     libraryLoading,
     libraryError,
+    genreSyncProgress,
     loadFullLibrary,
     syncLibraryGenres,
     showAlbumNames,
@@ -42,18 +70,7 @@ function Library() {
   const [selectedArtistLetter, setSelectedArtistLetter] = useState("all");
   const [selectedListenStatus, setSelectedListenStatus] = useState("all");
   const [selectedCoverFlowAlbumId, setSelectedCoverFlowAlbumId] = useState(null);
-  const [isGenreSyncing, setIsGenreSyncing] = useState(() => {
-    const storedSyncStatus = window.localStorage.getItem(GENRE_SYNC_STATUS_KEY);
-    if (!storedSyncStatus) return false;
-
-    try {
-      const parsedSyncStatus = JSON.parse(storedSyncStatus);
-      return parsedSyncStatus.status === "syncing";
-    } catch {
-      return false;
-    }
-  });
-  const [genreSyncProgress, setGenreSyncProgress] = useState(0);
+  const [genreSyncElapsedMs, setGenreSyncElapsedMs] = useState(0);
 
   const libraryCooldownMs = 24 * 60 * 60 * 1000;
   const [lastLibraryUpdateAt, setLastLibraryUpdateAt] = useState(() => {
@@ -63,6 +80,9 @@ function Library() {
 
   const isRateLimitError = libraryError.toLowerCase().includes("rate limit") ||
     libraryError.toLowerCase().includes("cooling down");
+
+  const genreSyncProgressPercent = getGenreSyncProgressPercent(genreSyncProgress, genreSyncElapsedMs);
+  const isGenreSyncing = genreSyncProgress?.phase === "planning" || genreSyncProgress?.phase === "syncing";
 
   const libraryCooldownEndsAt = lastLibraryUpdateAt + libraryCooldownMs;
   const libraryCooldownRemainingMs = Math.max(libraryCooldownEndsAt - currentTime, 0);
@@ -104,14 +124,6 @@ function Library() {
     selectedArtistLetter !== "all" ||
     selectedListenStatus !== "all";
 
-  const genreSyncArtistCount = useMemo(() => {
-    const artistNames = filteredAlbums
-      .map((album) => album.artistName?.trim())
-      .filter(Boolean);
-
-    return new Set(artistNames).size;
-  }, [filteredAlbums]);
-
   useEffect(() => {
     if (viewMode !== "cover-flow") return;
 
@@ -140,40 +152,22 @@ function Library() {
   }, []);
 
   useEffect(() => {
-    if (!isGenreSyncing) return undefined;
-
-    function updateStoredGenreSyncProgress() {
-      const storedSyncStatus = window.localStorage.getItem(GENRE_SYNC_STATUS_KEY);
-
-      if (!storedSyncStatus) {
-        setIsGenreSyncing(false);
-        setGenreSyncProgress(0);
-        return;
-      }
-
-      try {
-        const parsedSyncStatus = JSON.parse(storedSyncStatus);
-        const startedAt = Number(parsedSyncStatus.startedAt || Date.now());
-        const estimatedDurationMs = Number(parsedSyncStatus.estimatedDurationMs || GENRE_SYNC_MS_PER_ARTIST);
-        const elapsedMs = Date.now() - startedAt;
-        const estimatedProgress = (elapsedMs / estimatedDurationMs) * 100;
-
-        setGenreSyncProgress(Math.min(estimatedProgress, 96));
-      } catch {
-        window.localStorage.removeItem(GENRE_SYNC_STATUS_KEY);
-        setIsGenreSyncing(false);
-        setGenreSyncProgress(0);
-      }
+    if (genreSyncProgress?.phase !== "syncing" || !genreSyncProgress.startedAt) {
+      setGenreSyncElapsedMs(0);
+      return undefined;
     }
 
-    updateStoredGenreSyncProgress();
+    const updateElapsedMs = () => {
+      setGenreSyncElapsedMs(Math.max(0, Date.now() - genreSyncProgress.startedAt));
+    };
 
-    const syncProgressTimer = window.setInterval(updateStoredGenreSyncProgress, 100);
+    updateElapsedMs();
+    const genreSyncTimer = window.setInterval(updateElapsedMs, 100);
 
     return () => {
-      window.clearInterval(syncProgressTimer);
+      window.clearInterval(genreSyncTimer);
     };
-  }, [isGenreSyncing]);
+  }, [genreSyncProgress?.phase, genreSyncProgress?.startedAt]);
 
   function formatCooldownTime(milliseconds) {
     if (milliseconds <= 0) return "0s";
@@ -220,33 +214,7 @@ function Library() {
 
     if (!confirmed) return;
 
-    const estimatedSyncDurationMs = Math.max(genreSyncArtistCount, 1) * GENRE_SYNC_MS_PER_ARTIST;
-    const syncStartedAt = Date.now();
-
-    window.localStorage.setItem(
-      GENRE_SYNC_STATUS_KEY,
-      JSON.stringify({
-        status: "syncing",
-        startedAt: syncStartedAt,
-        estimatedDurationMs: estimatedSyncDurationMs
-      })
-    );
-
-    setIsGenreSyncing(true);
-    setGenreSyncProgress(0);
-
-    try {
-      await syncLibraryGenres();
-      setGenreSyncProgress(100);
-    } finally {
-      window.localStorage.removeItem(GENRE_SYNC_STATUS_KEY);
-      setGenreSyncProgress(100);
-
-      window.setTimeout(() => {
-        setIsGenreSyncing(false);
-        setGenreSyncProgress(0);
-      }, 650);
-    }
+    await syncLibraryGenres();
   }
 
   function toggleGenreFilter(genre) {
@@ -341,10 +309,20 @@ function Library() {
           type="button"
           onClick={handleGenreSync}
           disabled={libraryLoading || isRateLimitError || filteredAlbums.length === 0 || isGenreSyncing}
-          style={{ "--sync-progress": `${genreSyncProgress}%` }}
+          style={{ "--sync-progress": `${genreSyncProgressPercent}%` }}
         >
-          <span>{isGenreSyncing ? "Syncing..." : "Sync Genres"}</span>
+          {isGenreSyncing && (
+            <span
+              className="sync-genres-button-fill"
+              aria-hidden="true"
+              style={{ width: `${genreSyncProgressPercent}%` }}
+            />
+          )}
+          <span className="sync-genres-button-label">
+            {isGenreSyncing ? "Syncing..." : "Sync Genres"}
+          </span>
         </button>
+
 
         {isLibraryCooldownActive && (
           <p className="library-cooldown-message">
@@ -352,7 +330,7 @@ function Library() {
           </p>
         )}
 
-        {libraryLoading && <p className="library-loading-message">Loading Spotify data...</p>}
+        {libraryLoading && !isGenreSyncing && <p className="library-loading-message">Loading Spotify data...</p>}
         {libraryError && (
           <p className="library-error">
             {isRateLimitError

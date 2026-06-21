@@ -113,6 +113,18 @@ function LibraryProvider({ children }) {
   const [showArtistNames, setShowArtistNames] = useState(true);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState("");
+  const [genreSyncProgress, setGenreSyncProgress] = useState({
+    phase: "idle",
+    message: "",
+    totalAlbums: 0,
+    albumsAlreadySynced: 0,
+    albumsToSync: 0,
+    tracksToCheck: 0,
+    artistsToSync: 0,
+    artistsSynced: 0,
+    estimatedSeconds: null,
+    startedAt: null
+  });
   const hasLoadedLibrary = useRef(false);
 
   async function loadLocalLibrary() {
@@ -225,12 +237,115 @@ function LibraryProvider({ children }) {
     return loadSavedAlbums({ fetchAll: true, limit: 50, saveToLocal: true });
   }
 
+function getEstimatedGenreSyncSeconds(syncPlan = {}) {
+  const artistsToSync = Number(syncPlan.artistsToSync) || 0;
+
+  if (artistsToSync <= 0) {
+    return 0;
+  }
+
+  return Math.max(5, Math.ceil(artistsToSync * 1.25));
+}
+
   async function syncLibraryGenres() {
     if (libraryLoading) return;
     setLibraryLoading(true);
     setLibraryError("");
+    setGenreSyncProgress({
+      phase: "planning",
+      message: "Checking sync size...",
+      totalAlbums: 0,
+      albumsAlreadySynced: 0,
+      albumsToSync: 0,
+      tracksToCheck: 0,
+      artistsToSync: 0,
+      artistsSynced: 0,
+      estimatedSeconds: null,
+      startedAt: null
+    });
+
+    let genreSyncProgressTimer = null;
+    let isGenreSyncPolling = false;
 
     try {
+      const previewResponse = await fetch(`${API_BASE_URL}/albums/sync-genres/preview`, {
+        cache: "no-store"
+      });
+      const previewData = await readJsonResponse(previewResponse, "Failed to preview library genre sync");
+
+      if (!previewResponse.ok) {
+        throw new Error(previewData.details || previewData.error || "Failed to preview library genre sync");
+      }
+
+      const estimatedSeconds = getEstimatedGenreSyncSeconds(previewData);
+
+      setGenreSyncProgress({
+        phase: previewData.albumsToSync > 0 ? "syncing" : "complete",
+        message: previewData.albumsToSync > 0
+          ? `Syncing ${previewData.artistsToSync} artist(s) across ${previewData.albumsToSync} album(s)...`
+          : previewData.message || "No albums need genre syncing.",
+        totalAlbums: previewData.totalAlbums || 0,
+        albumsAlreadySynced: previewData.albumsAlreadySynced || 0,
+        albumsToSync: previewData.albumsToSync || 0,
+        tracksToCheck: previewData.tracksToCheck || 0,
+        artistsToSync: previewData.artistsToSync || 0,
+        artistsSynced: 0,
+        estimatedSeconds,
+        startedAt: previewData.albumsToSync > 0 ? Date.now() : null
+      });
+
+      if (!previewData.albumsToSync) {
+        return albums;
+      }
+
+      const updateGenreSyncProgress = async () => {
+        if (isGenreSyncPolling) return;
+        isGenreSyncPolling = true;
+
+        try {
+          const progressResponse = await fetch(`${API_BASE_URL}/albums/sync-genres/progress?t=${Date.now()}`, {
+            cache: "no-store",
+            headers: {
+              "Cache-Control": "no-cache"
+            }
+          });
+          const progressData = await readJsonResponse(progressResponse, "Failed to read genre sync progress");
+
+          if (!progressResponse.ok) return;
+
+          setGenreSyncProgress((previousProgress) => {
+            const totalArtists = Number(progressData.totalArtists) || previousProgress.artistsToSync || 0;
+            const artistsSynced = Number(progressData.artistsSynced) || 0;
+            const currentArtistName = progressData.currentArtistName || "";
+            const progressMessage = currentArtistName
+              ? `Syncing ${currentArtistName} (${artistsSynced}/${totalArtists} artist(s))...`
+              : `Syncing ${artistsSynced}/${totalArtists} artist(s)...`;
+
+            console.log("[LibraryContext] Genre sync progress", {
+              phase: progressData.phase,
+              artistsSynced,
+              totalArtists,
+              currentArtistName
+            });
+
+            return {
+              ...previousProgress,
+              phase: previousProgress.phase === "complete" ? "complete" : "syncing",
+              artistsToSync: totalArtists,
+              artistsSynced,
+              message: totalArtists > 0 ? progressMessage : previousProgress.message
+            };
+          });
+        } catch (err) {
+          console.warn("[LibraryContext] Genre sync progress polling failed", err);
+        } finally {
+          isGenreSyncPolling = false;
+        }
+      };
+
+      await updateGenreSyncProgress();
+      genreSyncProgressTimer = window.setInterval(updateGenreSyncProgress, 250);
+
       const response = await fetch(`${API_BASE_URL}/albums/sync-genres`, {
         method: "POST",
         cache: "no-store"
@@ -248,6 +363,12 @@ function LibraryProvider({ children }) {
       const syncedAlbums = rawSyncedAlbums.map(normaliseAlbumFromLocalStorage);
 
       if (syncedAlbums.length === 0) {
+        setGenreSyncProgress((previousProgress) => ({
+          ...previousProgress,
+          phase: "complete",
+          message: "Genre sync finished, but no synced albums were returned.",
+          artistsSynced: data.artistsSynced || previousProgress.artistsToSync
+        }));
         return albums;
       }
 
@@ -258,11 +379,33 @@ function LibraryProvider({ children }) {
         setLocalLibraryLastUpdated(data.library.lastUpdated);
       }
 
+      setGenreSyncProgress((previousProgress) => {
+        const artistsToSync = data.artistsSynced || previousProgress.artistsToSync;
+
+        return {
+          ...previousProgress,
+          phase: "complete",
+          message: `Genre sync complete. Checked ${artistsToSync} artist(s) across ${data.albumsToSync ?? previousProgress.albumsToSync} album(s).`,
+          artistsToSync,
+          artistsSynced: artistsToSync,
+          estimatedSeconds: 0
+        };
+      });
+
       return syncedAlbums;
     } catch (err) {
       setLibraryError(err.message);
+      setGenreSyncProgress((previousProgress) => ({
+        ...previousProgress,
+        phase: "error",
+        message: err.message
+      }));
       return [];
     } finally {
+      if (genreSyncProgressTimer) {
+        window.clearInterval(genreSyncProgressTimer);
+      }
+
       setLibraryLoading(false);
     }
   }
@@ -361,6 +504,7 @@ function LibraryProvider({ children }) {
       showArtistNames,
       libraryLoading,
       libraryError,
+      genreSyncProgress,
       localLibraryLastUpdated,
       loadLocalLibrary,
       loadGenreTree,
@@ -396,6 +540,7 @@ function LibraryProvider({ children }) {
       showArtistNames,
       libraryLoading,
       libraryError,
+      genreSyncProgress,
       localLibraryLastUpdated
     ]
   );

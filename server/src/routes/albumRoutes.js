@@ -13,6 +13,22 @@ const { getLastFmArtistTags } = require("../services/lastfmApiService");
 
 const router = express.Router();
 
+let genreSyncProgressState = {
+  phase: "idle",
+  totalArtists: 0,
+  artistsSynced: 0,
+  currentArtistName: "",
+  startedAt: null,
+  completedAt: null
+};
+
+function setGenreSyncProgressState(nextProgress = {}) {
+  genreSyncProgressState = {
+    ...genreSyncProgressState,
+    ...nextProgress
+  };
+}
+
 function getFirstBilledArtist(artists = []) {
   return artists?.[0] || null;
 }
@@ -95,6 +111,39 @@ function hasStoredAlbumGenre(album = {}) {
   return getStoredAlbumGenres(album).length > 0;
 }
 
+function getGenreSyncPlanForAlbums(albums = []) {
+  const albumsMissingGenres = albums.filter((album) => !hasStoredAlbumGenre(album));
+  const artists = albumsMissingGenres.reduce((artistMap, album) => {
+    const artistId = album.firstBilledArtistId || album.artistId || null;
+    const artistName = album.firstBilledArtistName || album.artistName || null;
+    const artistKey = artistId || artistName;
+
+    if (!artistKey || !artistName) return artistMap;
+
+    artistMap.set(artistKey, {
+      id: artistId,
+      name: artistName
+    });
+
+    return artistMap;
+  }, new Map());
+  const tracksToCheck = albumsMissingGenres.reduce((total, album) => {
+    if (Array.isArray(album.songs)) {
+      return total + album.songs.length;
+    }
+
+    return total + (Number(album.totalTracks) || 0);
+  }, 0);
+
+  return {
+    totalAlbums: albums.length,
+    albumsAlreadySynced: albums.length - albumsMissingGenres.length,
+    albumsToSync: albumsMissingGenres.length,
+    tracksToCheck,
+    artistsToSync: Array.from(artists.values())
+  };
+}
+
 function findLocalAlbumById(library = {}, albumId = "") {
   const savedAlbums = library.albums || {};
   const albumList = Array.isArray(savedAlbums)
@@ -165,28 +214,29 @@ async function resolveAlbumGenresForAlbumPage(mappedAlbum = {}, localAlbum = nul
 }
 
 async function getArtistGenreMapForAlbums(albums = []) {
-  const albumsMissingGenres = albums.filter((album) => !hasStoredAlbumGenre(album));
-  const artists = albumsMissingGenres.reduce((artistMap, album) => {
-    const artistId = album.firstBilledArtistId || album.artistId || null;
-    const artistName = album.firstBilledArtistName || album.artistName || null;
-    const artistKey = artistId || artistName;
-
-    if (!artistKey || !artistName) return artistMap;
-
-    artistMap.set(artistKey, {
-      id: artistId,
-      name: artistName
-    });
-
-    return artistMap;
-  }, new Map());
+  const syncPlan = getGenreSyncPlanForAlbums(albums);
   const artistGenreMap = {};
-  const artistsToSync = Array.from(artists.values());
+  const artistsToSync = syncPlan.artistsToSync;
 
-  console.log(`[albumRoutes] Starting genre sync for ${artistsToSync.length} artist(s). ${albums.length - albumsMissingGenres.length} album(s) already have stored genres.`);
+  console.log(`[albumRoutes] Starting genre sync for ${artistsToSync.length} artist(s). ${syncPlan.albumsAlreadySynced} album(s) already have stored genres.`);
+  setGenreSyncProgressState({
+    phase: artistsToSync.length > 0 ? "syncing" : "complete",
+    totalArtists: artistsToSync.length,
+    artistsSynced: 0,
+    currentArtistName: "",
+    startedAt: Date.now(),
+    completedAt: null
+  });
 
   for (let index = 0; index < artistsToSync.length; index += 1) {
     const artist = artistsToSync[index];
+
+    setGenreSyncProgressState({
+      phase: "syncing",
+      totalArtists: artistsToSync.length,
+      artistsSynced: index,
+      currentArtistName: artist.name
+    });
 
     console.log(`[albumRoutes] Syncing genres ${index + 1}/${artistsToSync.length}: ${artist.name}`);
 
@@ -210,9 +260,23 @@ async function getArtistGenreMapForAlbums(albums = []) {
       artistGenreMap[artist.name] = [];
     }
 
+    setGenreSyncProgressState({
+      phase: "syncing",
+      totalArtists: artistsToSync.length,
+      artistsSynced: index + 1,
+      currentArtistName: artist.name
+    });
+
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 
+  setGenreSyncProgressState({
+    phase: "complete",
+    totalArtists: artistsToSync.length,
+    artistsSynced: artistsToSync.length,
+    currentArtistName: "",
+    completedAt: Date.now()
+  });
 
   console.log("[albumRoutes] Genre sync finished.");
   return artistGenreMap;
@@ -264,6 +328,10 @@ function getRetrySecondsFromMessage(message = "") {
 
   return Number(retryMatch[1]) || null;
 }
+
+router.get("/sync-genres/progress", (req, res) => {
+  return res.json(genreSyncProgressState);
+});
 
 router.get("/saved", async (req, res) => {
   const requestedLimit = Number(req.query.limit) || 20;
@@ -322,6 +390,43 @@ router.get("/saved", async (req, res) => {
   }
 });
 
+router.get("/sync-genres/preview", async (req, res) => {
+  try {
+    const library = await readLibrary();
+    const savedAlbums = library.albums || {};
+    const albumList = Array.isArray(savedAlbums)
+      ? savedAlbums
+      : Object.values(savedAlbums);
+    const syncPlan = getGenreSyncPlanForAlbums(albumList);
+
+    setGenreSyncProgressState({
+      phase: "planning",
+      totalArtists: syncPlan.artistsToSync.length,
+      artistsSynced: 0,
+      currentArtistName: "",
+      startedAt: null,
+      completedAt: null
+    });
+
+    return res.json({
+      phase: "planning",
+      totalAlbums: syncPlan.totalAlbums,
+      albumsAlreadySynced: syncPlan.albumsAlreadySynced,
+      albumsToSync: syncPlan.albumsToSync,
+      tracksToCheck: syncPlan.tracksToCheck,
+      artistsToSync: syncPlan.artistsToSync.length,
+      message: syncPlan.albumsToSync > 0
+        ? `Checking ${syncPlan.albumsToSync} album(s), ${syncPlan.tracksToCheck} track(s), and ${syncPlan.artistsToSync.length} artist(s) before syncing.`
+        : "No local library albums need genre syncing."
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "Failed to preview Spotify artist genre sync",
+      details: err.message
+    });
+  }
+});
+
 router.post("/sync-genres", async (req, res) => {
   try {
     const library = await readLibrary();
@@ -331,6 +436,14 @@ router.post("/sync-genres", async (req, res) => {
       : Object.values(savedAlbums);
 
     if (albumList.length === 0) {
+      setGenreSyncProgressState({
+        phase: "complete",
+        totalArtists: 0,
+        artistsSynced: 0,
+        currentArtistName: "",
+        completedAt: Date.now()
+      });
+
       return res.json({
         total: 0,
         albums: [],
@@ -338,6 +451,7 @@ router.post("/sync-genres", async (req, res) => {
       });
     }
 
+    const syncPlan = getGenreSyncPlanForAlbums(albumList);
     const artistGenreMap = await getArtistGenreMapForAlbums(albumList);
     const enrichedAlbums = enrichAlbumsWithArtistGenres(albumList, artistGenreMap);
     const enrichedAlbumsById = enrichedAlbums.reduce((albumMap, album) => {
@@ -355,7 +469,13 @@ router.post("/sync-genres", async (req, res) => {
     });
 
     return res.json({
+      phase: "complete",
       total: enrichedAlbums.length,
+      totalAlbums: syncPlan.totalAlbums,
+      albumsAlreadySynced: syncPlan.albumsAlreadySynced,
+      albumsToSync: syncPlan.albumsToSync,
+      tracksToCheck: syncPlan.tracksToCheck,
+      artistsSynced: syncPlan.artistsToSync.length,
       albums: enrichedAlbums,
       library: savedLibrary
     });
