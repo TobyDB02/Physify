@@ -466,7 +466,7 @@ function Progression() {
     id: selectedArtistId,
     name: selectedArtistName,
     imageUrl: selectedArtistImageUrl,
-    genres: selectedFirstBilledArtist ? ["first-billed artist", "tracked listening"] : ["listen to songs to build progress"],
+    genres: selectedFirstBilledArtist ? ["tracked listening"] : ["listen to songs to build progress"],
     totalReleases: selectedCachedDiscography?.totalAlbums || selectedArtistTotalAlbums,
     completedReleases: selectedArtistAlbums.filter((album) => Number(album.playCount) > 0).length,
     totalTracks: selectedCachedDiscography?.totalSongs || selectedArtistTotalSongs,

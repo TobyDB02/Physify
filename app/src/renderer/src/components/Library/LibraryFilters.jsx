@@ -77,8 +77,6 @@ function LibraryFilters({
     <section className="library-filters" aria-label="Library filters">
       {showGenreToggleList ? (
         <div className="library-filter-group genre-toggle-filter">
-          <p className="library-filter-label">Genres</p>
-          <p className="library-filter-note">Use the genre flow below to browse parent genres and subgenres.</p>
         </div>
       ) : (
         <div className="library-filter-group">
