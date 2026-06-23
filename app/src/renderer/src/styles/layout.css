@@ -100,27 +100,30 @@ select {
 }
 
 .sidebar-simplified-link {
-  width: 44px;
-  height: 44px;
+  width: 104px;
+  min-height: 64px;
   margin-top: auto;
-  padding: 0;
-  display: grid;
-  place-items: center;
+  padding: 9px 8px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
   align-self: center;
-  border: 1px solid #2a2a2a;
+  border: 1px solid #1db954;
   border-radius: 12px;
   background: #121212;
 }
 
 .sidebar-simplified-link:hover {
-  border-color: #1db954;
+  border-color: #1ed760;
   background: #1c1c1c;
 }
 
 .sidebar-simplified-link.active {
   border-color: #1db954;
-  background: #1db954;
-  color: #000;
+  background: rgba(29, 185, 84, 0.16);
+  color: #1db954;
 }
 
 .sidebar-simplified-icon {
@@ -140,6 +143,18 @@ select {
 
 .sidebar-simplified-icon-dot {
   display: none;
+}
+
+.sidebar-simplified-label {
+  color: #d8d8d8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.sidebar-simplified-link.active .sidebar-simplified-label {
+  color: #1db954;
 }
 
 .sr-only {

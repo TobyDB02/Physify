@@ -64,6 +64,7 @@ function Sidebar() {
           <span className="sidebar-simplified-icon" aria-hidden="true">
             <span className="sidebar-simplified-icon-dot" />
           </span>
+          <span className="sidebar-simplified-label">Simplified Mode</span>
           <span className="sr-only">Simplified View</span>
         </NavLink>
       </nav>
