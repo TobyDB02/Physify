@@ -6,7 +6,11 @@ import { useProgression } from "../context/ProgressionContext.jsx";
 import { useLibrary } from "../context/LibraryContext.jsx";
 import { getSongsWithHeatmapData } from "../components/Stats/AlbumHeatmap.jsx";
 
+
 import "../styles/albums.css";
+
+const HEATMAP_STYLE_OPTIONS = ["green", "pink", "blue", "orange", "greyscale", "hot-cold"];
+const DEFAULT_HEATMAP_STYLE = "green";
 
 function isEditableShortcutTarget(target) {
   if (!target) {
@@ -254,6 +258,13 @@ function Album() {
   const [showHeatmapDetail, setShowHeatmapDetail] = useState(() => {
     return window.localStorage.getItem("physify-album-heatmap-detail-view") !== "false";
   });
+  const [showHeatmapSettings, setShowHeatmapSettings] = useState(false);
+  const [showHeatmapStyleMenu, setShowHeatmapStyleMenu] = useState(false);
+  const [heatmapStyle, setHeatmapStyle] = useState(() => {
+    const savedHeatmapStyle = window.localStorage.getItem("physify-album-heatmap-style");
+
+    return HEATMAP_STYLE_OPTIONS.includes(savedHeatmapStyle) ? savedHeatmapStyle : DEFAULT_HEATMAP_STYLE;
+  });
   useEffect(() => {
     window.localStorage.setItem("physify-album-heatmap-view", String(showHeatmap));
   }, [showHeatmap]);
@@ -261,6 +272,10 @@ function Album() {
   useEffect(() => {
     window.localStorage.setItem("physify-album-heatmap-detail-view", String(showHeatmapDetail));
   }, [showHeatmapDetail]);
+
+  useEffect(() => {
+    window.localStorage.setItem("physify-album-heatmap-style", heatmapStyle);
+  }, [heatmapStyle]);
 
   const localLibraryAlbum = useMemo(() => {
     return findLocalAlbumById(libraryAlbums, albumId);
@@ -845,7 +860,7 @@ function Album() {
             </button>
 
             {showHeatmap && (
-              <div className="album-heatmap-scale" aria-label="Heatmap scale">
+              <div className={`album-heatmap-scale heatmap-style-${heatmapStyle}`} aria-label="Heatmap scale">
                 <span>Least played</span>
                 <div className="album-heatmap-scale-cell track-row-heatmap-level-0" />
                 <div className="album-heatmap-scale-cell track-row-heatmap-level-1" />
@@ -854,13 +869,59 @@ function Album() {
                 <div className="album-heatmap-scale-cell track-row-heatmap-level-4" />
                 <div className="album-heatmap-scale-cell track-row-heatmap-level-5" />
                 <span>Most played</span>
-                <button
-                  className={`secondary-button album-heatmap-toggle${showHeatmapDetail ? " album-heatmap-toggle-active" : ""}`}
-                  type="button"
-                  onClick={() => setShowHeatmapDetail((currentValue) => !currentValue)}
-                >
-                  {showHeatmapDetail ? "Hide Detail" : "Show Detail"}
-                </button>
+                <div className="album-heatmap-settings-wrapper">
+                  <button
+                    className={`secondary-button album-heatmap-toggle${showHeatmapSettings ? " album-heatmap-toggle-active" : ""}`}
+                    type="button"
+                    onClick={() => setShowHeatmapSettings((currentValue) => !currentValue)}
+                    aria-expanded={showHeatmapSettings}
+                  >
+                    Heatmap Settings
+                  </button>
+
+                  {showHeatmapSettings && (
+                    <div className="album-heatmap-settings-menu">
+                      <button
+                        className={`album-heatmap-settings-option${showHeatmapDetail ? " album-heatmap-settings-option-active" : ""}`}
+                        type="button"
+                        onClick={() => setShowHeatmapDetail((currentValue) => !currentValue)}
+                      >
+                        Show Detail
+                      </button>
+
+                      <button
+                        className={`album-heatmap-settings-option${showHeatmapStyleMenu ? " album-heatmap-settings-option-active" : ""}`}
+                        type="button"
+                        onClick={() => setShowHeatmapStyleMenu((currentValue) => !currentValue)}
+                        aria-expanded={showHeatmapStyleMenu}
+                      >
+                        Heatmap Style
+                      </button>
+
+                      {showHeatmapStyleMenu && (
+                        <div className="album-heatmap-style-list" aria-label="Heatmap style options">
+                          {HEATMAP_STYLE_OPTIONS.map((styleOption) => (
+                            <button
+                              className={`album-heatmap-style-option album-heatmap-style-option-${styleOption}${heatmapStyle === styleOption ? " album-heatmap-style-option-active" : ""}`}
+                              type="button"
+                              key={styleOption}
+                              onClick={() => setHeatmapStyle(styleOption)}
+                              aria-label={`Use ${styleOption} heatmap style`}
+                              aria-pressed={heatmapStyle === styleOption}
+                            >
+                              <span className="album-heatmap-style-preview-cell track-row-heatmap-level-0" />
+                              <span className="album-heatmap-style-preview-cell track-row-heatmap-level-1" />
+                              <span className="album-heatmap-style-preview-cell track-row-heatmap-level-2" />
+                              <span className="album-heatmap-style-preview-cell track-row-heatmap-level-3" />
+                              <span className="album-heatmap-style-preview-cell track-row-heatmap-level-4" />
+                              <span className="album-heatmap-style-preview-cell track-row-heatmap-level-5" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -873,7 +934,7 @@ function Album() {
         </div>
       </section>
 
-      <section className={`track-list-section${showHeatmap ? " track-list-section-heatmap" : ""}`}>
+      <section className={`track-list-section${showHeatmap ? ` track-list-section-heatmap heatmap-style-${heatmapStyle}` : ""}`}>
         <h2>{showHeatmap ? "Track Heatmap" : "Track List"}</h2>
 
         <div className={`track-list${showHeatmap ? " track-list-heatmap" : ""}`}>
