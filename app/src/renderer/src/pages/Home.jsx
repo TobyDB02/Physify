@@ -1,8 +1,12 @@
 
 import React, { useEffect, useState } from "react";
 import { usePlayer } from "../context/PlayerContext.jsx";
+import { getThemeTextColor } from "../utils/themeUtils.js";
 import "../styles/home.css";
 import "../styles/elements.css";
+
+const DEFAULT_THEME_COLOR = "#1db954";
+const THEME_COLOR_STORAGE_KEY = "physify-theme-color";
 
 const featureExplanationPages = [
   {
@@ -118,6 +122,9 @@ function Home({ isSpotifyOnboardingComplete = false }) {
   const [showSpotifyPlayPauseStep, setShowSpotifyPlayPauseStep] = useState(false);
   const [expandedFeaturePage, setExpandedFeaturePage] = useState(null);
   const [expandedFeatureToggle, setExpandedFeatureToggle] = useState(null);
+  const [themeColor, setThemeColor] = useState(() => {
+    return window.localStorage.getItem(THEME_COLOR_STORAGE_KEY) || DEFAULT_THEME_COLOR;
+  });
 
   const spotifyConnected = Boolean(spotifyProfile) || isSpotifyConnected;
   const connectedDevice = spotifyDevices.find((device) => device.is_active) || spotifyDevices[0] || activeDevice;
@@ -219,6 +226,14 @@ function Home({ isSpotifyOnboardingComplete = false }) {
     };
   }, []);
 
+  useEffect(() => {
+    const themeTextColor = getThemeTextColor(themeColor);
+
+    document.documentElement.style.setProperty("--theme-color", themeColor);
+    document.documentElement.style.setProperty("--theme-text-color", themeTextColor);
+    window.localStorage.setItem(THEME_COLOR_STORAGE_KEY, themeColor);
+  }, [themeColor]);
+
   async function handleDisconnectSpotify() {
     try {
       await fetch("http://127.0.0.1:5050/api/spotify/disconnect", {
@@ -262,6 +277,14 @@ function Home({ isSpotifyOnboardingComplete = false }) {
 
   function handleFeatureToggleSelect(toggleTitle) {
     setExpandedFeatureToggle((currentToggle) => (currentToggle === toggleTitle ? null : toggleTitle));
+  }
+
+  function handleThemeColorChange(event) {
+    setThemeColor(event.target.value);
+  }
+
+  function handleThemeColorReset() {
+    setThemeColor(DEFAULT_THEME_COLOR);
   }
 
   return (
@@ -410,6 +433,25 @@ function Home({ isSpotifyOnboardingComplete = false }) {
                 {hasOpenedSpotifyThisSession && <p>Spotify has been opened from Physify this session.</p>}
                 {connectionLoading && <p>Checking Spotify connection...</p>}
                 {connectionError && <p className="home-connection-error">{connectionError}</p>}
+              </div>
+
+              <div className="home-app-styling-panel">
+                <label className="home-app-styling-control">
+                  <span>App Styling</span>
+                  <input
+                    aria-label="Choose app theme colour"
+                    className="home-app-styling-colour-input"
+                    type="color"
+                    value={themeColor}
+                    onChange={handleThemeColorChange}
+                  />
+                </label>
+
+                {themeColor.toLowerCase() !== DEFAULT_THEME_COLOR && (
+                  <button className="home-app-styling-reset" type="button" onClick={handleThemeColorReset}>
+                    Reset to default
+                  </button>
+                )}
               </div>
             </>
           )}

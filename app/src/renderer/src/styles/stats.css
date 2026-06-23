@@ -33,7 +33,7 @@
     display: grid;
     place-items: center;
     background: #2b2b2b;
-    border: 3px solid #1db954;
+    border: 3px solid var(--theme-color);
     border-radius: 50%;
     box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
 }
@@ -60,7 +60,7 @@
     background: #202020;
     border: 1px solid #303030;
     border-radius: 18px;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 1.8rem;
     font-weight: 900;
     box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
@@ -79,6 +79,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    background: color-mix(in srgb, var(--theme-text-color) 12%, #181818);
+    border: 1px solid color-mix(in srgb, var(--theme-text-color) 22%, #303030);
+    color: var(--theme-color);
+}
+
+.stats-highlight-badge a,
+.stats-highlight-badge span {
+    color: var(--theme-color);
 }
 
 .stats-section {

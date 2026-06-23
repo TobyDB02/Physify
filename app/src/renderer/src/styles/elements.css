@@ -10,8 +10,8 @@
 }
 
 .primary-button {
-    background: #1db954;
-    color: #000000;
+    background: var(--theme-color);
+    color: var(--theme-text-color);
 }
 
 .secondary-button {
@@ -46,7 +46,7 @@
 
 .eyebrow-text {
     margin: 0 0 8px;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -79,8 +79,8 @@
 }
 
 .primary-button {
-    background: #1db954;
-    color: #000;
+    background: var(--theme-color);
+    color: var(--theme-text-color);
 }
 
 .secondary-button {

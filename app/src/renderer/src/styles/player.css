@@ -21,8 +21,8 @@
    min-width: 4rem;
    height: 4rem;
    border-radius: 50%;
-   background: #1db954;
-   color: #000000;
+   background: var(--theme-color);
+   color: var(--theme-text-color);
    font-size: 1.5rem;
    font-weight: 800;
  }
@@ -57,7 +57,7 @@
  .level-badge__progress-fill {
    height: 100%;
    border-radius: inherit;
-   background: #1db954;
+   background: var(--theme-color);
    transition: width 0.3s ease;
  }
 

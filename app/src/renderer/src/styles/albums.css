@@ -211,8 +211,8 @@
 }
 
 .track-played {
-    color: #1db954;
-    background: rgba(29, 185, 84, 0.12);
+    color: var(--theme-color);
+    background: color-mix(in srgb, var(--theme-color) 12%, transparent);
 }
 
 .track-unplayed {
@@ -334,8 +334,8 @@
 }
 
 .primary-button {
-    background: #1db954;
-    color: #050505;
+    background: var(--theme-color);
+    color: var(--theme-text-color);
 }
 
 .secondary-button {

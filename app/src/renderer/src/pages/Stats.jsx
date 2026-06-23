@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStats } from "../context/StatsContext.jsx";
+import { getThemeTextColor } from "../utils/themeUtils.js";
 import { useProgression } from "../context/ProgressionContext.jsx";
 import "../styles/stats.css";
 

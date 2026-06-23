@@ -44,9 +44,9 @@
 }
 
 .artist-library-toggle--active {
-    border-color: #1db954;
-    color: #1db954;
-    box-shadow: 0 0 0 1px rgba(29, 185, 84, 0.35);
+    border-color: var(--theme-color);
+    color: var(--theme-color);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-color) 35%, transparent);
 }
 
 .progression-limit-note {
@@ -71,14 +71,14 @@
     border: 1px solid #2a2a2a;
     border-radius: 999px;
     background: #181818;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 0.75rem;
     font-weight: 800;
     cursor: pointer;
 }
 
 .tracked-artist-reset-button:hover:not(:disabled) {
-    border-color: #1db954;
+    border-color: var(--theme-color);
     background: #202020;
 }
 
@@ -115,7 +115,7 @@
 .exp-bar-fill {
     min-width: 0;
     height: 100%;
-    background: linear-gradient(90deg, #1db954, #5ee687);
+    background: linear-gradient(90deg, var(--theme-color), color-mix(in srgb, var(--theme-color) 65%, white));
     border-radius: 999px;
     transition: width 0.25s ease;
 }
@@ -141,7 +141,7 @@
 }
 
 .milestone-card.unlocked {
-    border-color: #1db954;
+    border-color: var(--theme-color);
 }
 
 .milestone-icon {
@@ -157,8 +157,8 @@
 }
 
 .milestone-card.unlocked .milestone-icon {
-    background: #1db954;
-    color: #000;
+    background: var(--theme-color);
+    color: var(--theme-text-color);
 }
 
 .milestone-content h3 {
@@ -171,7 +171,7 @@
 }
 
 .milestone-status {
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 0.85rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -198,7 +198,7 @@
 
 .discography-progression__eyebrow {
     margin: 0 0 6px;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -260,12 +260,12 @@
 
 .discography-card:hover {
     transform: translateY(-3px);
-    border-color: #1db954;
+    border-color: var(--theme-color);
     background: #202020;
 }
 
 .discography-card--complete {
-    border-color: #1db954;
+    border-color: var(--theme-color);
 }
 
 .discography-card--locked {
@@ -295,7 +295,7 @@
     height: 100%;
     display: grid;
     place-items: center;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 2.5rem;
     font-weight: 700;
 }
@@ -355,14 +355,14 @@
 
 .discography-card__progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, #1db954, #5ee687);
+    background: linear-gradient(90deg, var(--theme-color), color-mix(in srgb, var(--theme-color) 65%, white));
     border-radius: 999px;
     transition: width 0.25s ease;
 }
 
 .discography-card__status {
     margin: 8px 0 0;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 0.82rem;
     font-weight: 700;
 }
@@ -415,7 +415,7 @@
     min-height: 180px;
     display: grid;
     place-items: center;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 3rem;
     font-weight: 700;
 }
@@ -426,7 +426,7 @@
 
 .artist-progress-card__eyebrow {
     margin: 0 0 6px;
-    color: #1db954;
+    color: var(--theme-color);
     font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -486,7 +486,7 @@
 }
 
 .artist-progress-card__progress-label strong {
-    color: #1db954;
+    color: var(--theme-color);
 }
 
 .artist-progress-card__progress {
@@ -499,7 +499,7 @@
 
 .artist-progress-card__progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, #1db954, #5ee687);
+    background: linear-gradient(90deg, var(--theme-color), color-mix(in srgb, var(--theme-color) 65%, white));
     border-radius: 999px;
     transition: width 0.25s ease;
 }
@@ -509,17 +509,16 @@
     padding: 12px 18px;
     border: none;
     border-radius: 999px;
-    background: #1db954;
-    color: #000;
+    background: var(--theme-color);
+    color: var(--theme-text-color);
     font-weight: 800;
     cursor: pointer;
     transition: transform 0.2s ease, background 0.2s ease;
 }
 
-
 .artist-progress-card__button:hover {
     transform: translateY(-2px);
-    background: #5ee687;
+    background: color-mix(in srgb, var(--theme-color) 65%, white);
 }
 
 .artist-progress-card__button:disabled,
@@ -577,12 +576,12 @@
 }
 
 .discography-sync-confirmation__button--confirm {
-    border-color: rgba(29, 185, 84, 0.6);
-    color: #1db954;
+    border-color: color-mix(in srgb, var(--theme-color) 60%, transparent);
+    color: var(--theme-color);
 }
 
 .discography-sync-confirmation__button--confirm:hover:not(:disabled) {
-    background: rgba(29, 185, 84, 0.14);
+    background: color-mix(in srgb, var(--theme-color) 14%, transparent);
 }
 
 .discography-sync-confirmation__button--cancel {
@@ -628,8 +627,8 @@
 }
 
 .artist-progress-tile--selected {
-    border-color: #1ed760;
-    box-shadow: 0 0 0 2px rgba(30, 215, 96, 0.35), inset 0 -40px 80px rgba(0, 0, 0, 0.35);
+    border-color: var(--theme-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-color) 35%, transparent), inset 0 -40px 80px rgba(0, 0, 0, 0.35);
 }
 
 .artist-progress-tile--unsynced {
@@ -647,7 +646,7 @@
     justify-content: center;
     padding: 4px 8px;
     background: rgba(36, 36, 36, 0.92);
-    color: #1ed760;
+    color: var(--theme-color);
     font-size: 0.72rem;
     font-weight: 900;
     letter-spacing: 0.04em;
@@ -660,7 +659,7 @@
     height: 100%;
     display: grid;
     place-items: center;
-    color: #1ed760;
+    color: var(--theme-color);
     font-size: 2.4rem;
     font-weight: 800;
     background: #222;
@@ -687,7 +686,7 @@
 
 .artist-progress-tile:hover,
 .artist-progress-tile:focus-within {
-    border-color: #1ed760;
+    border-color: var(--theme-color);
 }
 
 .artist-progress-tile-overlay h3 {
@@ -704,7 +703,7 @@
 }
 
 .artist-progress-tile-overlay span {
-    color: #1ed760;
+    color: var(--theme-color);
     font-weight: 700;
 }
 
@@ -847,7 +846,7 @@
 .progression-discography-loader-panel__placeholder {
     display: grid;
     place-items: center;
-    color: #1ed760;
+    color: var(--theme-color);
     font-size: 2rem;
     font-weight: 800;
 }

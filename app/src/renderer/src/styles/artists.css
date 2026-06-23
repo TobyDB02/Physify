@@ -20,6 +20,7 @@
 
 .artist-discography-section h2 {
     margin-top: 0;
+    color: var(--theme-color);
 }
 
 .artist-card {
@@ -36,7 +37,7 @@
 
 .artist-card:hover,
 .artist-card:focus-within {
-    border-color: #1ed760;
+    border-color: var(--theme-color);
     transform: translateY(-2px);
 }
 
@@ -45,7 +46,7 @@
     border-radius: 16px;
     display: grid;
     place-items: center;
-    color: #1ed760;
+    color: var(--theme-color);
     font-weight: 800;
     background-color: #202020;
     background-position: center;

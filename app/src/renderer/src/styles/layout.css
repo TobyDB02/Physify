@@ -94,8 +94,8 @@ select {
 }
 
 .nav-link.active {
-  background: #1db954;
-  color: #000;
+  background: var(--theme-color);
+  color: var(--theme-text-color);
   font-weight: 700;
 }
 
@@ -110,20 +110,20 @@ select {
   flex-direction: column;
   gap: 6px;
   align-self: center;
-  border: 1px solid #1db954;
+  border: 1px solid var(--theme-color);
   border-radius: 12px;
   background: #121212;
 }
 
 .sidebar-simplified-link:hover {
-  border-color: #1ed760;
+  border-color: var(--theme-color);
   background: #1c1c1c;
 }
 
 .sidebar-simplified-link.active {
-  border-color: #1db954;
-  background: rgba(29, 185, 84, 0.16);
-  color: #1db954;
+  border-color: var(--theme-color);
+  background: color-mix(in srgb, var(--theme-color) 16%, transparent);
+  color: var(--theme-color);
 }
 
 .sidebar-simplified-icon {
@@ -154,7 +154,7 @@ select {
 }
 
 .sidebar-simplified-link.active .sidebar-simplified-label {
-  color: #1db954;
+  color: var(--theme-color);
 }
 
 .sr-only {
@@ -198,7 +198,7 @@ select {
 
 .topbar-label {
   margin: 0;
-  color: #1db954;
+  color: var(--theme-color);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -236,22 +236,22 @@ select {
 }
 
 .spotify-status.connected .status-dot {
-  background: #1db954;
+  background: var(--theme-color);
 }
 
 .topbar-button {
   padding: 10px 16px;
   border: none;
   border-radius: 999px;
-  background: #1db954;
-  color: #000;
+  background: var(--theme-color);
+  color: var(--theme-text-color);
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .topbar-button:hover {
-  background: #1ed760;
+  background: color-mix(in srgb, var(--theme-color) 80%, white);
   transform: translateY(-1px);
 }
 
@@ -298,7 +298,7 @@ select {
 }
 
 .player-minimise-button:hover {
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: #1d1d1d;
 }
 
@@ -380,7 +380,7 @@ select {
 }
 
 .queue-toggle-button:hover {
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: #242424;
 }
 
@@ -439,7 +439,7 @@ select {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--queue-current-track-progress, 0%);
-  background: linear-gradient(90deg, rgba(29, 185, 84, 0.55), rgba(29, 185, 84, 0.2));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--theme-color) 55%, transparent), color-mix(in srgb, var(--theme-color) 20%, transparent));
   pointer-events: none;
   transition: width 0.45s linear;
   z-index: 0;
@@ -538,7 +538,7 @@ select {
   padding: 12px 14px;
   transform: translateX(-50%);
   background: #151515;
-  border: 1px solid #1db954;
+  border: 1px solid var(--theme-color);
   border-radius: 14px;
   color: #fff;
   box-shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
@@ -558,8 +558,8 @@ select {
   height: 14px;
   transform: translateX(-50%) rotate(45deg);
   background: #151515;
-  border-right: 1px solid #1db954;
-  border-bottom: 1px solid #1db954;
+  border-right: 1px solid var(--theme-color);
+  border-bottom: 1px solid var(--theme-color);
 }
 
 .player-bar .player-controls {
@@ -583,8 +583,8 @@ select {
 .player-control-button.primary {
   width: 50px;
   height: 50px;
-  background: #1db954;
-  color: #000;
+  background: var(--theme-color);
+  color: var(--theme-text-color);
   font-weight: 700;
 }
 

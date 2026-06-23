@@ -36,7 +36,7 @@
 }
 
 .search-input:focus {
-  border-color: #1db954;
+  border-color: var(--theme-color);
 }
 
 .search-input::placeholder {
@@ -103,7 +103,7 @@
 }
 
 .search-result-card:hover:not(:disabled) {
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: #202020;
   transform: translateY(-2px);
 }
@@ -168,7 +168,7 @@
 }
 
 .search-result-card:hover:not(:disabled) .search-result-artwork {
-  border-color: #1db954;
+  border-color: var(--theme-color);
 }
 
 .search-result-card.unlistened:hover:not(:disabled) .search-result-artwork {

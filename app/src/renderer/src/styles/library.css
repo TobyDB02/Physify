@@ -46,7 +46,7 @@
   left: 0;
   display: block;
   width: 0;
-  background: #1db954;
+  background: var(--theme-color);
   border-radius: inherit;
   z-index: 1;
   pointer-events: none;
@@ -61,7 +61,7 @@
 
 .sync-genres-button.syncing,
 .sync-genres-button.syncing:disabled {
-  border-color: #1db954;
+  border-color: var(--theme-color);
   color: #fff;
   opacity: 1;
 }
@@ -103,7 +103,7 @@
 
 .library-sync-progress-fill {
   height: 100%;
-  background: #1db954;
+  background: var(--theme-color);
   border-radius: inherit;
   transition: width 0.35s ease;
 }
@@ -121,7 +121,7 @@
 }
 
 .library-sync-progress-complete {
-  border-color: rgba(29, 185, 84, 0.45);
+  border-color: color-mix(in srgb, var(--theme-color) 45%, transparent);
 }
 
 .library-sync-progress-error {
@@ -151,7 +151,7 @@
 
 .primary-button.load-library-button.cooling-down,
 .primary-button.load-library-button.cooling-down:disabled {
-  background: rgba(29, 185, 84, 0.16) !important;
+  background: color-mix(in srgb, var(--theme-color) 16%, transparent) !important;
   color: #fff;
   opacity: 1;
 }
@@ -161,7 +161,7 @@
   position: absolute;
   inset: 0;
   width: 0;
-  background: #1db954;
+  background: var(--theme-color);
   z-index: 1;
   transition: width 0.35s ease;
 }
@@ -174,7 +174,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(29, 185, 84, 0.16);
+  background: color-mix(in srgb, var(--theme-color) 16%, transparent);
   z-index: 0;
 }
 
@@ -184,7 +184,7 @@
 }
 
 .load-library-button.cooling-down {
-  border-color: rgba(29, 185, 84, 0.55);
+  border-color: color-mix(in srgb, var(--theme-color) 55%, transparent);
   opacity: 1;
 }
 
@@ -240,14 +240,14 @@
 
 .library-view-tab:hover {
   transform: translateY(-1px);
-  border-color: #1db954;
+  border-color: var(--theme-color);
   color: #fff;
 }
 
 .library-view-tab.active {
   background: #101010;
-  border-color: #1db954;
-  color: #1db954;
+  border-color: var(--theme-color);
+  color: var(--theme-color);
 }
 
 .album-grid {
@@ -291,7 +291,7 @@
 
 .album-card-button:hover {
   transform: translateY(-2px);
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: #1d1d1d;
 }
 
@@ -317,9 +317,9 @@
   bottom: 0;
   left: 0;
   height: var(--album-listened-percentage, 0%);
-  border-right: 2px solid #1db954;
-  border-bottom: 2px solid #1db954;
-  border-left: 2px solid #1db954;
+  border-right: 2px solid var(--theme-color);
+  border-bottom: 2px solid var(--theme-color);
+  border-left: 2px solid var(--theme-color);
   border-radius: 0 0 14px 14px;
   pointer-events: none;
   z-index: 2;
@@ -327,7 +327,7 @@
 }
 
 .album-card--complete .album-card-cover::after {
-  border-top: 2px solid #1db954;
+  border-top: 2px solid var(--theme-color);
   border-radius: 14px;
 }
 
@@ -385,7 +385,7 @@
   border: 1px solid #333;
   border-radius: 9px;
   background: #181818;
-  color: #1db954;
+  color: var(--theme-color);
   font-size: 0.78rem;
   font-weight: 800;
   line-height: 1;
@@ -471,7 +471,7 @@
 .cover-flow-item.selected {
   z-index: 5;
   transform: translateY(-8px) scale(1.03);
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: #1d1d1d;
 }
 
@@ -594,10 +594,10 @@
   z-index: 20;
   transform: translateX(-50%);
   padding: 12px 18px;
-  background: rgba(29, 185, 84, 0.92);
+  background: color-mix(in srgb, var(--theme-color) 92%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  color: #000;
+  color: var(--theme-text-color);
   cursor: pointer;
   font-weight: 900;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42);
@@ -605,7 +605,7 @@
 }
 
 .genre-flow-reset-overlay:hover {
-  background: #1ed760;
+  background: color-mix(in srgb, var(--theme-color) 80%, white);
   transform: translateX(-50%) translateY(-2px);
 }
 
@@ -649,7 +649,7 @@
 
 .genre-flow-path button:hover {
   transform: translateY(-2px) scale(1.04);
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: radial-gradient(circle at 35% 30%, #3f4f44, #181818 72%);
 }
 
@@ -780,7 +780,7 @@
   width: 138px;
   height: 138px;
   background: radial-gradient(circle at 35% 30%, #245f38, #181818 72%);
-  border-color: rgba(29, 185, 84, 0.5);
+  border-color: color-mix(in srgb, var(--theme-color) 50%, transparent);
 }
 
 .genre-bubble--tier-2 {
@@ -822,7 +822,7 @@
 .genre-bubble:hover,
 .genre-bubble.selected {
   transform: scale(1.05);
-  border-color: #1db954;
+  border-color: var(--theme-color);
 }
 
 .genre-bubble--tier-3:hover,
@@ -871,7 +871,7 @@
 }
 
 .genre-child-bubble:hover {
-  border-color: #1db954;
+  border-color: var(--theme-color);
   transform: translate(-50%, -50%) rotate(var(--bubble-angle)) translateY(calc((var(--bubble-radius) + 8px) * -1)) rotate(calc(var(--bubble-angle) * -1)) scale(1.06);
 }
 
@@ -953,7 +953,7 @@
 
 .genre-ring-album:hover,
 .genre-ring-refresh:hover {
-  border-color: #1db954;
+  border-color: var(--theme-color);
   transform: translate(-50%, -50%) rotate(var(--album-angle)) translateY(calc((var(--album-radius) + 8px) * -1)) rotate(calc(var(--album-angle) * -1)) scale(1.06);
 }
 
@@ -1031,15 +1031,15 @@
 .genre-ring-label .album-card-percentage-badge {
   align-self: center;
   max-width: fit-content;
-  color: #1db954;
+  color: var(--theme-color);
   font-size: 0.68rem;
   overflow: visible;
   text-overflow: unset;
 }
 
 .genre-ring-refresh {
-  background: #1db954;
-  color: #000;
+  background: var(--theme-color);
+  color: var(--theme-text-color);
   font-size: 2.4rem;
   font-weight: 800;
 }
@@ -1207,7 +1207,7 @@
 
 .genre-toggle-option:hover {
   transform: translateY(-1px);
-  border-color: #1db954;
+  border-color: var(--theme-color);
   background: #1d1d1d;
 }
 
@@ -1215,7 +1215,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: #1db954;
+  accent-color: var(--theme-color);
   cursor: pointer;
 }
 
@@ -1224,8 +1224,8 @@
 }
 
 .genre-toggle-option:has(input:checked) {
-  border-color: #1db954;
-  background: rgba(29, 185, 84, 0.14);
+  border-color: var(--theme-color);
+  background: color-mix(in srgb, var(--theme-color) 14%, transparent);
 }
 
 @media (max-width: 900px) {
@@ -1256,8 +1256,8 @@
 
 .genre-toggle-menu-button:hover,
 .genre-toggle-menu-button[aria-expanded="true"] {
-  border-color: #1db954;
-  background: rgba(29, 185, 84, 0.14);
+  border-color: var(--theme-color);
+  background: color-mix(in srgb, var(--theme-color) 14%, transparent);
 }
 
 .genre-toggle-filter .genre-toggle-list {

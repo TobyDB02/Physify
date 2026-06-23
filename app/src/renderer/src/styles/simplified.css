@@ -90,6 +90,8 @@
 .simplified-controls-row .player-control-button.primary {
     width: 82px;
     height: 82px;
+    background: var(--theme-color);
+    color: var(--theme-text-color);
     font-size: 1.75rem;
 }
 

@@ -19,6 +19,7 @@
 
 .artist-discography-section h2 {
     margin-top: 0;
+    color: var(--theme-color);
 }
 
 @media (max-width: 900px) {

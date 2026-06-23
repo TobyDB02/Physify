@@ -1,3 +1,8 @@
+:root {
+  --theme-color: #1db954;
+  --theme-text-color: #000000;
+}
+
 .home-page {
   min-height: 100vh;
   padding: 2rem;
@@ -55,9 +60,9 @@
   width: 100%;
   margin-bottom: 1.25rem;
   padding: 1rem 1.25rem;
-  border: 1px solid rgba(29, 185, 84, 0.35);
+  border: 1px solid color-mix(in srgb, var(--theme-color) 35%, transparent);
   border-radius: 18px;
-  background: rgba(29, 185, 84, 0.08);
+  background: color-mix(in srgb, var(--theme-color) 8%, transparent);
   color: #ffffff;
   font-weight: 700;
 }
@@ -95,7 +100,7 @@
   grid-column: 1 / -1;
   grid-row: 1 / span 2;
   background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(29, 185, 84, 0.35);
+  border-color: color-mix(in srgb, var(--theme-color) 35%, transparent);
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
   animation: homeFeatureCardExpand 0.28s ease both;
 }
@@ -114,7 +119,7 @@
 }
 
 .home-feature-card:not(.expanded) .home-feature-card-button:hover {
-  background: rgba(29, 185, 84, 0.08);
+  background: color-mix(in srgb, var(--theme-color) 8%, transparent);
 }
 
 .home-feature-card-title {
@@ -158,8 +163,8 @@
 }
 
 .home-feature-card-close:hover {
-  border-color: #1db954;
-  color: #1db954;
+  border-color: var(--theme-color);
+  color: var(--theme-color);
 }
 
 .home-feature-toggle-list {
@@ -191,7 +196,7 @@
 
 .home-feature-toggle-button::after {
   content: "+";
-  color: #1db954;
+  color: var(--theme-color);
   font-size: 1.15rem;
   font-weight: 900;
 }
@@ -263,6 +268,63 @@
 
 .home-connection-summary p {
   margin: 0.35rem 0;
+}
+
+.home-app-styling-panel {
+  max-width: 520px;
+  margin: 1rem auto 0;
+  display: grid;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.home-app-styling-control {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.2);
+  color: #fff;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.home-app-styling-colour-input {
+  width: 42px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.home-app-styling-colour-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.home-app-styling-colour-input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 7px;
+}
+
+.home-app-styling-reset {
+  width: fit-content;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--theme-color);
+  border-radius: 999px;
+  background: var(--theme-color);
+  color: var(--theme-text-color);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.home-app-styling-reset:hover {
+  filter: brightness(1.08);
 }
 
 .home-connection-error {
