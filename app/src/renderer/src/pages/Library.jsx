@@ -270,16 +270,6 @@ function Library() {
           <option value="genre">Sort by genre</option>
         </select>
 
-        <select
-          className="library-select"
-          aria-label="Choose library view"
-          value={viewMode}
-          onChange={(event) => updateViewMode(event.target.value)}
-        >
-          <option value="grid">Grid view</option>
-          <option value="genre-flow">Genre flow</option>
-          <option value="cover-flow">Cover flow</option>
-        </select>
 
         {viewMode === "grid" && (
           <select
@@ -382,6 +372,36 @@ function Library() {
 
 
       <section className="library-placeholder-section">
+        <div className="library-view-tabs" role="tablist" aria-label="Library view options">
+          <button
+            className={`library-view-tab${viewMode === "grid" ? " active" : ""}`}
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "grid"}
+            onClick={() => updateViewMode("grid")}
+          >
+            Grid
+          </button>
+          <button
+            className={`library-view-tab${viewMode === "genre-flow" ? " active" : ""}`}
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "genre-flow"}
+            onClick={() => updateViewMode("genre-flow")}
+          >
+            GenreFlow
+          </button>
+          <button
+            className={`library-view-tab${viewMode === "cover-flow" ? " active" : ""}`}
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "cover-flow"}
+            onClick={() => updateViewMode("cover-flow")}
+          >
+            CoverFlow
+          </button>
+        </div>
+
         <h2>Albums - {visibleLibraryAlbums.length}</h2>
         {viewMode === "cover-flow" ? (
           <CoverFlow

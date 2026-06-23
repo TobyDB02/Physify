@@ -1,7 +1,111 @@
+
 import React, { useEffect, useState } from "react";
 import { usePlayer } from "../context/PlayerContext.jsx";
 import "../styles/home.css";
 import "../styles/elements.css";
+
+const featureExplanationPages = [
+  {
+    page: "Search",
+    features: [
+      {
+        title: "Search Spotify",
+        description:
+          "Use the Search page to look for albums, artists and tracks through Spotify. Open Search from the sidebar, enter a search term, and Physify will display matching Spotify results.",
+      },
+      {
+        title: "Open results",
+        description:
+          "Select a search result to view more detail. Album results can be opened into an album page where track listings and listening progress are shown.",
+      },
+    ],
+  },
+  {
+    page: "Library",
+    features: [
+      {
+        title: "Load Full Library",
+        description:
+          "Use Load Full Library on the Library page to retrieve saved Spotify albums. Once loaded, albums are shown with artwork, artist details and listening progress.",
+      },
+      {
+        title: "Library views",
+        description:
+          "Use the Grid, GenreFlow and CoverFlow tabs at the top of the Library album area to change how saved albums are displayed.",
+      },
+      {
+        title: "Genre sync and filters",
+        description:
+          "Genre syncing adds genre information to saved albums. Library filters can then narrow albums by genre, artist, listening status and synced status.",
+      },
+      {
+        title: "Album heatmap",
+        description:
+          "Open an album from the Library, then use the heatmap option on the album page to view listening activity across the track list.",
+      },
+    ],
+  },
+  {
+    page: "Following",
+    features: [
+      {
+        title: "Artist overview",
+        description:
+          "Use the Following page to view artist-related information connected to the user's Spotify activity and music library.",
+      },
+      {
+        title: "Artist navigation",
+        description:
+          "Artist cards and related controls help users move from a general artist overview toward more detailed artist information.",
+      },
+    ],
+  },
+  {
+    page: "Stats",
+    features: [
+      {
+        title: "Listening totals",
+        description:
+          "Use the Stats page to view overall listening-time totals based on listening data collected by Physify.",
+      },
+      {
+        title: "Breakdown views",
+        description:
+          "Stats breakdowns show how listening time is distributed across artists, albums and tracks using clear totals and visual summaries.",
+      },
+    ],
+  },
+  {
+    page: "Progression",
+    features: [
+      {
+        title: "XP and levels",
+        description:
+          "Use the Progression page to view level, XP and progression information calculated from listening activity.",
+      },
+      {
+        title: "Discography progress",
+        description:
+          "Sync Discography on the Progression page retrieves an artist's wider discography and compares it with local listening data to show completion progress.",
+      },
+    ],
+  },
+  {
+    page: "Simplified Mode",
+    features: [
+      {
+        title: "Reduced interface",
+        description:
+          "Simplified Mode provides a reduced interface for users who want fewer on-screen distractions while still keeping core Physify controls available.",
+      },
+      {
+        title: "How to open it",
+        description:
+          "Select the Simplified Mode button in the sidebar to open the reduced interface. Use the return control to go back to the previous page.",
+      },
+    ],
+  },
+];
 
 function Home({ isSpotifyOnboardingComplete = false }) {
   const { isSpotifyConnected, connectSpotify, disconnectSpotify, activeDevice, isPlaying } = usePlayer();
@@ -12,6 +116,8 @@ function Home({ isSpotifyOnboardingComplete = false }) {
   const [connectionError, setConnectionError] = useState("");
   const [hasOpenedSpotifyThisSession, setHasOpenedSpotifyThisSession] = useState(false);
   const [showSpotifyPlayPauseStep, setShowSpotifyPlayPauseStep] = useState(false);
+  const [expandedFeaturePage, setExpandedFeaturePage] = useState(null);
+  const [expandedFeatureToggle, setExpandedFeatureToggle] = useState(null);
 
   const spotifyConnected = Boolean(spotifyProfile) || isSpotifyConnected;
   const connectedDevice = spotifyDevices.find((device) => device.is_active) || spotifyDevices[0] || activeDevice;
@@ -146,6 +252,18 @@ function Home({ isSpotifyOnboardingComplete = false }) {
     window.dispatchEvent(new Event("physify:spotify-onboarding-complete"));
   }
 
+  function handleFeatureCardSelect(pageName) {
+    setExpandedFeaturePage((currentPage) => {
+      const nextPage = currentPage === pageName ? null : pageName;
+      setExpandedFeatureToggle(null);
+      return nextPage;
+    });
+  }
+
+  function handleFeatureToggleSelect(toggleTitle) {
+    setExpandedFeatureToggle((currentToggle) => (currentToggle === toggleTitle ? null : toggleTitle));
+  }
+
   return (
     <main className="home-page">
       <section className="home-hero">
@@ -187,16 +305,72 @@ function Home({ isSpotifyOnboardingComplete = false }) {
             </>
           ) : (
             <>
-              <p className="home-tagline">
-                Press and pause any song on Spotify to begin.
-                <br />
-                <br />
-                If Spotify disconnects:
-                <br />
-                - Press "Open Spotify"
-                <br />
-                - Press and pause any song on Spotify
-              </p>
+              <section
+                className={`home-feature-grid${expandedFeaturePage ? " has-expanded-card" : ""}`}
+                aria-label="Physify feature explanations"
+              >
+                {featureExplanationPages.map((featurePage) => {
+                  const isExpanded = expandedFeaturePage === featurePage.page;
+                  const isHidden = expandedFeaturePage && !isExpanded;
+
+                  return (
+                    <article
+                      className={`home-feature-card${isExpanded ? " expanded" : ""}${isHidden ? " hidden" : ""}`}
+                      data-expanded={isExpanded}
+                      key={featurePage.page}
+                    >
+                      {!isExpanded && (
+                        <button
+                          className="home-feature-card-button"
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() => handleFeatureCardSelect(featurePage.page)}
+                        >
+                          <span className="home-feature-card-title">{featurePage.page}</span>
+                        </button>
+                      )}
+
+                      {isExpanded && (
+                        <div className="home-feature-card-expanded-content">
+                          <div className="home-feature-card-expanded-header">
+                            <h2>{featurePage.page}</h2>
+                            <button
+                              className="home-feature-card-close"
+                              type="button"
+                              aria-label={`Close ${featurePage.page} feature explanation`}
+                              onClick={() => handleFeatureCardSelect(featurePage.page)}
+                            >
+                              ×
+                            </button>
+                          </div>
+
+                          <div className="home-feature-toggle-list">
+                            {featurePage.features.map((feature) => {
+                              const isToggleOpen = expandedFeatureToggle === feature.title;
+
+                              return (
+                                <div className="home-feature-toggle" key={feature.title}>
+                                  <button
+                                    className="home-feature-toggle-button"
+                                    type="button"
+                                    aria-expanded={isToggleOpen}
+                                    onClick={() => handleFeatureToggleSelect(feature.title)}
+                                  >
+                                    {feature.title}
+                                  </button>
+                                  {isToggleOpen && (
+                                    <p className="home-feature-toggle-description">{feature.description}</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </section>
 
               <div className="home-actions">
                 <button className="primary-button" type="button" onClick={handleOpenSpotify}>

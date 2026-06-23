@@ -210,7 +210,44 @@
 }
 
 .library-placeholder-section h2 {
-  margin-top: 0;
+  margin: 18px 0 18px;
+}
+
+.library-view-tabs {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 18px;
+  padding: 6px;
+  display: flex;
+  gap: 6px;
+  background: #181818;
+  border: 1px solid #252525;
+  border-radius: 999px;
+}
+
+.library-view-tab {
+  min-width: 110px;
+  flex: 1;
+  padding: 10px 16px;
+  background: #242424;
+  border: 1px solid #333;
+  border-radius: 999px;
+  color: #d8d8d8;
+  cursor: pointer;
+  font-weight: 800;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.library-view-tab:hover {
+  transform: translateY(-1px);
+  border-color: #1db954;
+  color: #fff;
+}
+
+.library-view-tab.active {
+  background: #101010;
+  border-color: #1db954;
+  color: #1db954;
 }
 
 .album-grid {
@@ -535,6 +572,12 @@
   .cover-flow-item {
     width: 150px;
     margin-left: 0;
+  }
+
+  .library-view-tab {
+    min-width: 0;
+    padding-right: 10px;
+    padding-left: 10px;
   }
 }
 
